@@ -14,7 +14,7 @@ describe("readAccount", () => {
   test("reports email and plan of the chosen folder", async () => {
     expect(await read("ok")).toEqual({ state: "ready", email: "name@example.com", plan: "pro" });
     const log = await readFile(join(root, "log"), "utf8");
-    expect(log).toContain(join(root, "claude dir"));
+    expect(log).toContain(JSON.stringify(join(root, "claude dir")));
     expect(log).not.toContain("ANTHROPIC_API_KEY");
   });
   test.each([["auth", { state: "loggedOut" }], ["status-bare", { state: "ready", email: null, plan: null }], ["status-text", { state: "unknown" }]])(

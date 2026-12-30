@@ -199,6 +199,11 @@ export class Store {
     await this.#inOrder(async () => { for (const file of files) await rm(file, { force: true }); });
   }
 
+  /** Waits for every save that has begun. */
+  async finish(): Promise<void> {
+    await this.#lastWrite;
+  }
+
   #profile(id: string): string {
     if (!/^[\w-]+$/.test(id)) throw new Error(`Invalid ID: ${JSON.stringify(id)}`);
     return join(this.#root, "profiles", id);

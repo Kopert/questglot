@@ -129,6 +129,7 @@ export class Controller {
     this.#queue.close();
     await this.#o.urls.stop();
     await this.#translator.stop();
+    await this.#o.store.finish();
   }
 
   async run(action: Action): Promise<ActionReply> {
@@ -254,10 +255,12 @@ export class Controller {
 
   async changeSettings(change: Partial<Settings>): Promise<void> {
     const before = this.settings;
-    this.#settings = { ...before, ...change };
+    const after = { ...before, ...change };
+    this.#settings = after;
     this.#changed();
-    await this.#o.store.saveSettings(this.#settings);
-    if (this.#settings.model !== before.model || this.#settings.claudePath !== before.claudePath) {
+    await this.#o.store.saveSettings(after);
+    // Not compared with the current settings: another change made during the save starts its own check.
+    if (after.model !== before.model || after.claudePath !== before.claudePath) {
       await this.#disconnect();
       await this.checkAccount();
     }
@@ -350,16 +353,19 @@ export class Controller {
   }
 
   async refreshUsage(): Promise<void> {
+    await this.#lastCheck; // It may be about to connect.
     await this.#translator.refreshUsage();
   }
 
   async #check(): Promise<void> {
     if (this.settings.configDir.mode === "unset") return;
-    const { configDir: chosen, model } = this.settings;
+    const begun = this.settings;
+    const { model } = begun;
     const configDir = this.#configDir();
-    const claudePath = await this.#o.findClaude(this.settings.claudePath);
+    const claudePath = await this.#o.findClaude(begun.claudePath);
     const account: AccountStatus = claudePath ? await this.#o.readAccount(claudePath, configDir) : { state: "noClaude" };
-    if (chosen !== this.settings.configDir) return; // Changed meanwhile; that change starts its own check.
+    const isOutdated = (): boolean => begun.configDir !== this.settings.configDir || begun.claudePath !== this.settings.claudePath || model !== this.settings.model;
+    if (isOutdated()) return; // Changed meanwhile; that change starts its own check.
     this.#account = account;
     this.#checkedAt = this.#o.now();
     if (account.state !== "ready" || !claudePath) {
@@ -376,6 +382,7 @@ export class Controller {
       return;
     }
     if (this.settings.confirmedAccount === null) await this.changeSettings({ confirmedAccount: email });
+    if (isOutdated()) return;
     const { status } = this.#queue;
     const held = status.state === "paused" && (status.reason === "auth" || status.reason === "account");
     // After a failed login the running process may still hold the old one, so it is replaced as well.

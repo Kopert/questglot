@@ -56,7 +56,7 @@ test("a new, empty folder can be chosen and is not logged in", async ({ app }) =
   await panel(page).getByRole("button", { name: /Another folder/ }).click();
   await expect(panel(page)).toContainText("Not logged in");
   await expect(panel(page)).toContainText(folder);
-  expect((await app.store.loadSettings()).configDir).toEqual({ mode: "folder", path: folder });
+  await expect.poll(async () => (await app.store.loadSettings()).configDir).toEqual({ mode: "folder", path: folder });
 });
 test("logging in opens a terminal for the chosen folder, and translation continues after it", async ({ app }) => {
   const bin = join(app.data, "bin");

@@ -126,7 +126,7 @@ test("a shortcut is set by pressing it, tested, and cleared", async ({ app }) =>
     if (typeof press === "function") Reflect.apply(press, undefined, []);
   });
   await expect(row).toContainText("Works");
-  expect((await app.store.loadSettings()).shortcuts.capture).toBe("Control+Alt+8");
+  await expect.poll(async () => (await app.store.loadSettings()).shortcuts.capture).toBe("Control+Alt+8");
   await row.getByRole("button", { name: "Clear" }).click();
   await expect(row).toContainText("Not set");
 });
@@ -141,10 +141,10 @@ test("URLs can be switched on, copied and replaced", async ({ app }) => {
   await expect(settings(page).getByRole("button", { name: "Copied" })).toBeVisible();
   const url = await app.electron.evaluate(({ clipboard }) => clipboard.readText());
   expect(url).toMatch(/^http:\/\/127\.0\.0\.1:48173\/[0-9a-f]{48}\/view$/);
-  expect((await fetch(url)).status).toBe(200);
+  await expect.poll(() => fetch(url).then((reply) => reply.status, () => "closed")).toBe(200);
   await expect.poll(async () => (await app.store.loadSettings()).overlay).toBe(true);
   await settings(page).getByRole("button", { name: "Replace the secret" }).click();
-  await expect.poll(async () => (await fetch(url)).status).toBe(404);
+  await expect.poll(() => fetch(url).then((reply) => reply.status, () => "closed")).toBe(404);
   await settings(page).getByRole("checkbox", { name: "Allow URLs" }).click();
   await expect.poll(() => fetch(url).then(() => "open", () => "closed")).toBe("closed");
 });

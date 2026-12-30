@@ -87,13 +87,14 @@ async function start(): Promise<void> {
   connectWindow({ window, controller, capture, store, cleanUp });
   window.on("focus", () => { void controller.checkAccountAfterFocus(); });
 
-  let stopped = false;
+  let quitting: "no" | "stopping" | "ready" = "no";
   app.on("before-quit", (event) => {
-    if (stopped) return;
+    if (quitting === "ready") return;
     event.preventDefault();
-    stopped = true;
+    if (quitting === "stopping") return;
+    quitting = "stopping";
     globalShortcut.unregisterAll();
-    void controller.stop().finally(() => { app.quit(); });
+    void controller.stop().finally(() => { quitting = "ready"; app.quit(); });
   });
 
   await window.loadFile(join(import.meta.dirname, "../renderer/index.html"));

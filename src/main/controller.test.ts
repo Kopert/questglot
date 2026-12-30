@@ -20,10 +20,12 @@ const shortcuts = { states: { capture: "unset", previous: "unset", next: "unset"
 const setOnTop = vi.fn((_on: boolean): Promise<"applied" | "unsupported"> => Promise.resolve("applied"));
 const grab = vi.fn(async (_crop: Crop): Promise<Frame | null> => { frames += 1; return { png: new Uint8Array([frames]), width: 640, height: 480 }; });
 
+const readAccount = vi.fn((_path: string, _folder: string | null) => Promise.resolve(account));
+
 function make(): Controller {
   return new Controller({
     store, dataFolder: root, grab, urls, shortcuts, setOnTop, system, onTopPossible: true, resize: (png) => Promise.resolve(png), now: () => 1_800_000_000_000,
-    findClaude: () => Promise.resolve("/bin/claude"), readAccount: () => Promise.resolve(account),
+    findClaude: () => Promise.resolve("/bin/claude"), readAccount,
     openLogin: () => Promise.resolve({ opened: true, text: "claude" }),
     makeTranslator: ({ configDir, model }) => {
       const translator = new FakeTranslator();
@@ -43,6 +45,7 @@ beforeEach(async () => {
   shortcuts.load.mockClear();
   shortcuts.set.mockClear();
   setOnTop.mockClear();
+  readAccount.mockClear();
   urls.start.mockClear();
   urls.stop.mockClear();
   controller = make();
@@ -177,6 +180,60 @@ describe("looking at captures", () => {
     await again.start();
     expect(again.state).toMatchObject({ profile: { id: first }, count: 1 });
     await again.stop();
+  });
+});
+
+test("stopping waits for what is still being saved", async () => {
+  const changed = controller.changeSettings({ overlay: true });
+  let saved = false;
+  void changed.then(() => { saved = true; });
+  await controller.stop();
+  await Promise.resolve();
+  expect(saved).toBe(true);
+  expect((await store.loadSettings()).overlay).toBe(true);
+});
+
+describe("changes while the account is being checked", () => {
+  /** Holds back the next account check until the returned function is called. */
+  const holdCheck = (): (() => void) => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    readAccount.mockImplementationOnce(async () => { await promise; return ready(); });
+    return () => { resolve(undefined); };
+  };
+  test("another model is used, not the one the check began with", async () => {
+    const release = holdCheck();
+    const first = controller.chooseFolder({ mode: "own" });
+    await expect.poll(() => readAccount.mock.calls.length).toBe(1);
+    const second = controller.changeSettings({ model: "opus" });
+    release();
+    await Promise.all([first, second]);
+    expect(translators.at(-1)?.model).toBe("opus");
+    expect(translators.at(-1)?.stop).not.toHaveBeenCalled();
+  });
+  test("a path changed while the check saves the account is checked as well", async () => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    const save = store.saveSettings.bind(store);
+    const saving = vi.spyOn(store, "saveSettings").mockImplementation(async (settings) => {
+      if (settings.confirmedAccount !== null && settings.claudePath === null) await promise;
+      await save(settings);
+    });
+    const chosen = controller.chooseFolder({ mode: "own" });
+    await expect.poll(() => saving.mock.calls.length).toBe(2);
+    const changed = controller.changeSettings({ claudePath: "/other/claude" });
+    resolve(undefined);
+    await Promise.all([chosen, changed]);
+    expect(readAccount).toHaveBeenCalledTimes(2);
+  });
+  test("a request for the usage waits for the connection", async () => {
+    const release = holdCheck();
+    const chosen = controller.chooseFolder({ mode: "own" });
+    await expect.poll(() => readAccount.mock.calls.length).toBe(1);
+    const asked = vi.spyOn(FakeTranslator.prototype, "refreshUsage");
+    const refreshed = controller.refreshUsage();
+    release();
+    await Promise.all([chosen, refreshed]);
+    expect(asked).toHaveBeenCalledTimes(1);
+    asked.mockRestore();
   });
 });
 
