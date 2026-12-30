@@ -122,7 +122,7 @@ expect(parseResult("```json\n" + raw([1, 1, 9, 9]) + "\n```", size, size)).not.t
 **Produces:**
 
 ```ts
-interface Settings { configDir: { mode: "unset" } | { mode: "default" } | { mode: "folder"; path: string }; confirmedAccount: string | null;
+interface Settings { configDir: { mode: "unset" } | { mode: "default" } | { mode: "own" } | { mode: "folder"; path: string }; confirmedAccount: string | null;
   claudePath: string | null; model: string; shortcuts: Record<Action, string | null>; urls: { enabled: boolean; port: number; secret: string };
   onTop: boolean; overlay: boolean; activeProfile: string | null }
 class Store { constructor(root: string);
@@ -133,7 +133,7 @@ class Store { constructor(root: string);
   readImage(profileId: string, captureId: string): Promise<Uint8Array>; deleteCapture(profileId: string, captureId: string): Promise<void> }
 ```
 
-Layout: `settings.json`, `profiles/<id>/profile.json`, `profiles/<id>/captures/<captureId>.json` and `.png`. Capture IDs sort by time.
+Layout: `settings.json`, `profiles/<id>/profile.json`, `profiles/<id>/captures/<captureId>.json` and `.png`. Capture IDs sort by time. `own` is the suggested folder, `claude` inside the data folder; its path is never stored, so a portable copy can be moved.
 
 - [ ] **Step 1: Tests.** Fresh settings have `configDir.mode === "unset"`, model `sonnet`, all shortcuts `null`, URLs disabled with port 4817 and a secret of at least 32 characters, `onTop` false; everything survives a reload; a capture saved as `translating` loads as `waiting`; a truncated capture JSON appears in `damaged`, stays on disk, and the others load; IDs containing `..` or a slash are rejected; the picture exists on disk before its JSON does.
 - [ ] **Step 2:** See them fail. Implement with Zod schemas and writes to a temporary file followed by a rename.
@@ -206,7 +206,7 @@ findClaude(override: string | null, env: NodeJS.ProcessEnv, platform: NodeJS.Pla
 terminalCommand(o: { platform: NodeJS.Platform; available: readonly string[]; claudePath: string; configDir: string | null }): { file: string; args: string[]; env: Record<string, string> } | null
 ```
 
-- [ ] **Step 1: Tests.** `claude auth status` JSON with `loggedIn: true` gives `email` and `subscriptionType`; `loggedIn: false` with exit code 1 gives `loggedOut`; missing fields give `null`, not an error; non-JSON gives `unknown`; terminals are tried in the order `konsole`, `xdg-terminal-exec`, `gnome-terminal`, `kitty`, `alacritty`, `xterm`; Linux passes the folder through `env CLAUDE_CONFIG_DIR=…` as one argument, so `/home/José Silva/claude dir` arrives whole; Windows opens `cmd.exe` with the variable in its environment; no terminal gives `null`.
+- [ ] **Step 1: Tests.** `claude auth status` JSON with `loggedIn: true` gives `email` and `subscriptionType`; `loggedIn: false` with exit code 1 gives `loggedOut`; missing fields give `null`, not an error; non-JSON gives `unknown`; terminals are tried in the order `konsole`, `xdg-terminal-exec`, `gnome-terminal`, `kitty`, `alacritty`, `xterm`; Linux passes the folder through `env CLAUDE_CONFIG_DIR=…` as one argument, so `/home/José Silva/claude dir` arrives whole; Windows opens `cmd.exe` with the variable in its environment (the quoting that worked in the Windows test: `/d /s /c "start "title" cmd.exe /k ""<claude>" auth login""`, passed verbatim); no terminal gives `null`.
 - [ ] **Step 2:** See them fail, implement with argument arrays and never a joined shell string, pass. Commit `feat: account and login`.
 
 ### Task 8: Window, capture and the four actions
@@ -223,7 +223,7 @@ interface AppState { profile: Profile | null; captures: Capture[]; index: number
 
 - [ ] **Step 1: Tests.** Capture without a window, profile or chosen account gives the matching reason and stores nothing; `view` flips and saves `overlay`; crop is applied before saving.
 - [ ] **Step 2: E2E tests** with the fake Claude, and the app's own window as capture source when `APP_TEST=1` in unpackaged builds: pressing Capture shows the fake translation; a second launch brings the first window forward and exits; switching View, closing and reopening the app keeps the chosen view.
-- [ ] **Step 3:** Implement. Isolation, sandbox and a strict content policy on; background throttling off; Linux uses the system picker once per choice; Windows shows its own list with thumbnails, windows first, then monitors under "Whole screen, for fullscreen games that aren't listed", where picking a monitor warns that everything on that screen is sent to Claude; when the stream ends the app says so and offers the picker. IPC input is checked with Zod.
+- [ ] **Step 3:** Implement. On Windows, a `Questglot data` folder next to the program holds all data, including Electron's own, when it exists (tested as a plain function); otherwise Electron's `userData` folder does. Isolation, sandbox and a strict content policy on; background throttling off; Linux uses the system picker once per choice; Windows shows its own list with thumbnails, windows first, then monitors under "Whole screen, for fullscreen games that aren't listed", where picking a monitor warns that everything on that screen is sent to Claude; when the stream ends the app says so and offers the picker. IPC input is checked with Zod.
 - [ ] **Step 4:** Tests pass. Commit `feat: capture and actions`.
 
 ### Task 9: The main window
@@ -282,7 +282,7 @@ setOnTop(window: BrowserWindow, on: boolean): Promise<"applied" | "unsupported">
 **Files:** Create `electron-builder.config.ts`, `.github/workflows/check.yml`, `.github/workflows/release.yml`, `.github/dependabot.yml`; Modify `README.md`
 
 - [ ] **Step 1:** `check.yml`: Ubuntu only, on push and pull request, ignoring `**.md` and `docs/**`, cancelling outdated runs, with a dependency cache, `npm run check`, `npm test` and `xvfb-run npm run e2e`.
-- [ ] **Step 2:** `release.yml`: on `v*` tags or by hand; tests and builds the `.exe` on Windows and the `.AppImage` on Linux; attaches both to a draft release. Dependabot: weekly, one grouped request.
-- [ ] **Step 3:** Extend the README with setup, the separate account folder, KDE's permission window, Stream Deck URLs, and that Windows may warn because the app is unsigned.
+- [ ] **Step 2:** `release.yml`: on `v*` tags or by hand; tests and builds on both systems: an installer (`nsis`), a `.zip` and a portable `.zip` (the same files plus an empty `Questglot data` folder) on Windows, the `.AppImage` on Linux; attaches all four to a draft release. Dependabot: weekly, one grouped request.
+- [ ] **Step 3:** Extend the README with setup, the separate account folder, KDE's permission window, Stream Deck URLs, which Windows download to choose, that a portable folder contains the Claude login, and that Windows may warn because the app is unsigned.
 - [ ] **Step 4:** With the user, on both systems: install, log in to a fresh folder, translate 20 real captures, restart, continue, and note how far the usage moved.
 - [ ] **Step 5:** Commit `ci: checks and packages`. Publishing the draft release waits for the user.
