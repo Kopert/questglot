@@ -84,6 +84,26 @@ up to 9 in parallel. Output: source, English, pixel box, new facts, note. Median
 - Always on top: Electron's `alwaysOnTop` does nothing on Wayland, though `isAlwaysOnTop()` returns true. A one-line KWin
   script loaded over D-Bus (`org.kde.kwin.Scripting`) that sets `keepAbove` worked, both on and off (isolated session).
 
+## Windows test (2026-12-29, Electron 45.8.2 throwaway app, run by the user)
+- Built on Linux with `electron-builder --win portable`; neither Wine nor a Windows runner was needed.
+- **Windowed game:** the right window was captured, also while covered. The picture includes the title bar and borders
+  (1442x1132), so cropping is needed.
+- **Borderless fullscreen game:** listed and captured at 2560x1440.
+- **Exclusive fullscreen game:** not in the window list. Capturing the whole monitor did work. Not established: whether it
+  is missing only because it minimizes when the user switches away.
+- The stream kept delivering frames while a game had the focus: the newest was 19 to 40 ms old at each capture. Closing
+  a game ended the stream, and the app noticed.
+- All three shortcuts (Ctrl+Alt+8/9/0) worked. The log shows capture with a game focused; previous and next were only
+  logged with the test app focused.
+- **Claude Code** (WinGet install, `claude.exe` found through PATH) worked as a background process with
+  `CLAUDE_CONFIG_DIR` set to a folder containing spaces. `claude auth login`, opened by the app in its own console
+  window, logged in to that folder. `claude auth status` then reported the login.
+- Two small pictures with `/clear` between them came back translated in 3.2 s and 1.3 s (Sonnet, effort low).
+- Only one `rate_limit_event` arrived for the two translations, so usage does not come with every reply. Its fields were
+  as on Linux; `status` was `allowed_warning` above a threshold.
+- Not tested: an npm install (`claude.cmd`). `cmd.exe` cannot carry a prompt with line breaks as an argument, so that
+  case would need `--system-prompt-file`.
+
 ## Decided by the user
 - Both views are wanted, switchable in the app: text beside the capture, and text drawn over it.
 - Sonnet is the default model.
@@ -103,7 +123,6 @@ up to 9 in parallel. Output: source, English, pixel box, new facts, note. Median
 - How many captures fit in a Pro usage window (shared with other Claude use).
 - Japanese on real captures, vertical text; long-game quality with accumulated facts.
 - Google Translate speed for comparison.
-- Anything on Windows: capture, shortcuts, Claude Code as a child process.
 - Whether the 640x508 capture includes a title bar.
 
 ## Alternatives
