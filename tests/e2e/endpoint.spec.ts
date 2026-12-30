@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chat, FakeEndpoint } from "../support/fake-endpoint.ts";
 import { said } from "../support/samples.ts";
@@ -171,4 +171,40 @@ test("the result of a try is shown until something else is chosen", async ({ app
   await enter(page, "Address", "http://127.0.0.1:9/v1");
   await expect(settings(page).getByText("Unknown <b>key</b>")).toBeHidden();
   expect(endpoint.server.translations).toHaveLength(2);
+});
+
+test("the list stays open when the address gets its missing /v1", async ({ app, endpoint }) => {
+  const list = { body: { data: [{ id: "maker/sees" }] } };
+  const none = { status: 404, body: {} };
+  endpoint.server.modelsAt = { "/models?detailed=true": none, "/models": none, "/v1/models?detailed=true": list };
+  await app.prepare({ translator: "endpoint", endpoint: { address: null, model: null } });
+  const page = await app.launch();
+  await page.getByRole("button", { name: "Set up", exact: true }).click();
+  await page.getByLabel("Address", { exact: true }).fill(endpoint.address.replace("/v1", ""));
+  await page.getByRole("button", { name: "Choose a model" }).click();
+  await expect(page.getByRole("button", { name: "maker/sees" })).toBeVisible();
+  await expect(page.getByLabel("Address", { exact: true })).toHaveValue(endpoint.address);
+});
+test("going from the address straight to the key keeps the cursor there", async ({ app, endpoint }) => {
+  await app.prepare({ translator: "endpoint", endpoint: { address: null, model: null } });
+  const page = await app.launch();
+  await page.getByRole("button", { name: "Set up", exact: true }).click();
+  await page.getByLabel("Address", { exact: true }).fill(endpoint.address);
+  await page.getByLabel("Key", { exact: true }).click();
+  await expect(page.getByText("Pictures are sent to")).toBeVisible();
+  await page.keyboard.type(KEY);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Remove key" })).toBeVisible();
+});
+test("a saved key that cannot be read can be removed", async ({ app, endpoint }) => {
+  await app.prepare({ translator: "endpoint", endpoint: { address: endpoint.address, model: "some/model" } });
+  await writeFile(join(app.data, "endpoint-key.json"), "{");
+  const page = await app.launch();
+  await page.getByRole("button", { name: "Set up", exact: true }).click();
+  await expect(page.getByText("The saved key cannot be read any more.")).toBeVisible();
+  await page.getByRole("button", { name: "Remove key" }).click();
+  await page.getByRole("button", { name: "Close" }).click();
+  await app.chooseWindow(page);
+  await capture(page);
+  await expect(page.getByText("t1", { exact: true })).toBeVisible();
 });

@@ -25,6 +25,10 @@ describe("boxes from 0 to 1000", () => {
   test.each([[[500, 250, 1001, 500]], [[-1, 250, 900, 500]], [[1100, 700, 1200, 740]]])("%j is in another scale, so only the text is kept", (box) => {
     expect(relative(box)).toMatchObject({ translation: "New Game", box: null });
   });
+  const boxes = (...all: number[][]) => parseRelativeResult(answer({ blocks: all.map((box) => ({ source: "a", translation: "b", speaker: null, box })) }), { width: 1000, height: 1000 })
+    ?.blocks.map(({ box }) => box !== null);
+  test("one box that is clearly in pixels makes the others doubtful too", () => { expect(boxes([100, 100, 900, 200], [100, 800, 1180, 900])).toEqual([false, false]); });
+  test("a small slip costs only its own box", () => { expect(boxes([100, 100, 900, 200], [100, 800, 1003, 900])).toEqual([true, false]); });
 });
 
 describe("the answer", () => {

@@ -145,3 +145,12 @@ test("there is no usage to show", async () => {
   expect(await translator.refreshUsage()).toBeNull();
   expect(endpoint.requests).toEqual([]);
 });
+
+test("the log of an unreadable answer never holds the key", async () => {
+  const log = vi.fn();
+  translator = new EndpointTranslator({ address, key: KEY, model: "some/model", now: () => now, log });
+  endpoint.replies.push({ body: { message: `Bad key ${KEY}` } }, chat(`You are ${KEY}`));
+  expect([await failure(), await failure()]).toEqual([{ kind: "malformed" }, { kind: "malformed" }]);
+  expect(log).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(log.mock.calls)).not.toContain(KEY);
+});

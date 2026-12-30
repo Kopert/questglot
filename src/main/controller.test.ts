@@ -9,7 +9,8 @@ import { readTestPicture } from "../core/test-picture.ts";
 import type { KeyState } from "../shared/state.ts";
 import type { ModelList } from "../shared/tested-models.ts";
 import type { AccountStatus, Crop, WindowFrame } from "../shared/types.ts";
-import { Controller, type Frame } from "./controller.ts";
+import { Controller, type ControllerOptions, type Frame } from "./controller.ts";
+import { KeyFile } from "./key-file.ts";
 
 const ready = (email: string | null = "a@example.com"): AccountStatus => ({ state: "ready", email, plan: "pro" });
 let root: string;
@@ -35,11 +36,11 @@ const findClaude = vi.fn(() => Promise.resolve("/bin/claude"));
 const listModels = vi.fn((_connection: { address: string; key: string | null }): Promise<ModelList> => Promise.resolve({ ok: false, message: "No list" }));
 const keyFile = {
   state: "none" as KeyState,
-  load: vi.fn(() => Promise.resolve(savedKey)),
-  save: vi.fn((key: string | null) => { savedKey = key; keyFile.state = key === null ? "none" : "encrypted"; return Promise.resolve(); }),
+  load: vi.fn((_origin: string | null) => Promise.resolve(savedKey)),
+  save: vi.fn((key: string | null, _origin: string | null) => { savedKey = key; keyFile.state = key === null ? "none" : "encrypted"; return Promise.resolve(); }),
 };
 
-function make(): Controller {
+function make(over: Partial<ControllerOptions> = {}): Controller {
   return new Controller({
     store, dataFolder: root, grab, measureFrame, urls, shortcuts, setOnTop, system, onTopPossible: true, resize: (png) => Promise.resolve(png), now: () => 1_800_000_000_000,
     findClaude, readAccount, keyFile, listModels, testPicture: () => readTestPicture("tools/model-test/pictures", "small"),
@@ -55,6 +56,7 @@ function make(): Controller {
       translators.push({ configDir, model, translator, stop });
       return translator;
     },
+    ...over,
   });
 }
 beforeEach(async () => {
@@ -713,6 +715,30 @@ describe("an endpoint", () => {
     expect(endpoints.slice(count).map((e) => e.options.key)).toEqual([null]);
     expect(savedKey).toBeNull();
     expect(controller.state.endpoint.key).toBe("none");
+  });
+  test("a saved key without its settings goes to no server but its own", async () => {
+    const file = join(root, "key.json");
+    const first = make({ keyFile: new KeyFile(file, () => null) });
+    await first.start();
+    await first.setTranslator("endpoint");
+    await first.setEndpointKey(KEY);
+    await first.setEndpoint({ address: "https://a.example/v1", model: "m1" });
+    expect(options()?.key).toBe(KEY);
+    await first.stop();
+    await rm(join(root, "settings.json"));
+    const again = make({ store: new Store(root), keyFile: new KeyFile(file, () => null) });
+    await again.start();
+    const count = endpoints.length;
+    await again.setTranslator("endpoint");
+    await again.setEndpoint({ address: "https://b.example/v1", model: "m1" });
+    expect(endpoints.slice(count).map((e) => e.options.key)).toEqual([null]);
+    await again.setEndpoint({ address: "https://a.example/v1" });
+    await again.setEndpointKey(KEY);
+    await again.stop();
+    const last = make({ store: new Store(root), keyFile: new KeyFile(file, () => null) });
+    await last.start();
+    expect(options()).toMatchObject({ address: "https://a.example/v1", key: KEY });
+    await last.stop();
   });
   test("a key that was entered before the address is kept", async () => {
     await controller.setTranslator("endpoint");

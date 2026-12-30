@@ -103,12 +103,12 @@ function rate(name: string, answers: { job: Job; answer: Answer }[]): TestedMode
   const sum = (key: "characters" | "misread" | "texts" | "placed"): number => usable.reduce((total, one) => total + one[key], 0);
   const times = usable.map(({ seconds }) => seconds).toSorted((a, b) => a - b);
   const numbers = {
-    misread: sum("characters") === 0 ? 1 : Math.min(sum("misread") / sum("characters"), 1),
-    placed: sum("texts") === 0 ? 0 : sum("placed") / sum("texts"),
-    answered: usable.length / answers.length,
+    misread: sum("characters") === 0 ? 1 : round(Math.min(sum("misread") / sum("characters"), 1)),
+    placed: sum("texts") === 0 ? 0 : round(sum("placed") / sum("texts")),
+    answered: round(usable.length / answers.length),
     seconds: Math.max(times[Math.floor(times.length / 2)] ?? TIMEOUT_MS / 1000, 0.1),
   };
-  return { name, group: groupOf(numbers), misread: round(numbers.misread), placed: round(numbers.placed), answered: round(numbers.answered), seconds: numbers.seconds, note: null };
+  return { name, group: groupOf(numbers), ...numbers, note: null };
 }
 
 function report(answers: { job: Job; answer: Answer }[]): void {

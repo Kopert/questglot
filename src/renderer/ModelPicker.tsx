@@ -53,7 +53,8 @@ function OpenPicker({ onChoose }: { onChoose: (name: string) => void }) {
   );
 }
 
-export function ModelPicker({ model }: { model: string | null }) {
+/** Stays the same while the address changes, because a click on it can be what makes the address field save. */
+export function ModelPicker({ host, model }: { host: string | null; model: string | null }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -61,7 +62,7 @@ export function ModelPicker({ model }: { model: string | null }) {
         <span id="model">Model</span>
         <button className="chosen" aria-expanded={open} title={model ?? ""} onClick={() => { setOpen(!open); }}>{model ?? "Choose a model"}</button>
       </div>
-      {open ? <OpenPicker onChoose={(name) => {
+      {open ? <OpenPicker key={host} onChoose={(name) => {
         setOpen(false);
         void bridge.command({ type: "set-endpoint", model: name });
       }} /> : null}

@@ -22,7 +22,7 @@ const hiddenError = z.object({ error: z.union([words, z.looseObject({})]) });
 const withCode = z.object({ cause: z.object({ code: z.string() }) });
 
 /** Servers may repeat the key in their messages, and send whole pages. */
-function clean(message: string, key: string | null): string {
+export function clean(message: string, key: string | null): string {
   const text = (key === null ? message : message.replaceAll(key, "[key]")).replace(/[\s\p{Cc}]+/gu, " ").trim();
   return text.length > MOST_CHARACTERS ? `${text.slice(0, MOST_CHARACTERS - 1)}…` : text;
 }

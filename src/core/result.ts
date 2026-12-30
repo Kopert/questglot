@@ -50,10 +50,15 @@ export function parseResult(raw: string, sent: Size, original: Size): Translatio
   return parse(raw, (box) => placeBox(box, sent, original));
 }
 
-/** Checks an answer with boxes from 0 to 1000. Larger numbers mean that the model used some other scale. */
+/** No slip of a model that works from 0 to 1000, but a sign that all its boxes are in some other scale. */
+const OTHER_SCALE = 1050;
+
+/** Checks an answer with boxes from 0 to 1000. Boxes that would end up in a wrong place are left out. */
 export function parseRelativeResult(raw: string, original: Size): TranslationResult | null {
   const scale = { width: 1000, height: 1000 };
-  return parse(raw, (box) => (box?.every((value) => value >= 0 && value <= 1000) ? placeBox(box, scale, original) : null));
+  const result = parse(raw, (box) => (box?.every((value) => value >= 0 && value <= 1000) ? placeBox(box, scale, original) : null));
+  const isOtherScale = answer.safeParse(readJson(raw)).data?.blocks.some(({ box }) => box?.some((value) => value > OTHER_SCALE)) ?? false;
+  return result && isOtherScale ? { ...result, blocks: result.blocks.map((block) => ({ ...block, box: null })) } : result;
 }
 
 function parse(raw: string, place: (box: RawBox | null) => Box | null): TranslationResult | null {

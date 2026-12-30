@@ -42,8 +42,11 @@ export interface ControllerOptions {
   makeEndpoint: (options: Connection & { model: string }) => Translator;
   listModels: (connection: Connection) => Promise<ModelList>;
   testPicture: () => Promise<TestPicture>;
-  keyFile: { readonly state: KeyState; load: () => Promise<string | null>; save: (key: string | null) => Promise<void> };
+  keyFile: { readonly state: KeyState; load: (origin: string | null) => Promise<string | null>; save: (key: string | null, origin: string | null) => Promise<void> };
 }
+
+/** The server behind an address. */
+const originOf = (address: string | null): string | null => (address === null ? null : (readAddress(address)?.origin ?? null));
 
 /** Stands in while there is no usable account, so captures wait instead of failing. */
 const unavailable: Translator = {
@@ -156,7 +159,7 @@ export class Controller {
     const active = this.#profiles.find((profile) => profile.id === this.settings.activeProfile) ?? this.#profiles[0];
     if (active) await this.#show(active);
     this.#o.shortcuts.load(this.settings.shortcuts);
-    if (this.settings.translator === "endpoint") this.#key = await this.#o.keyFile.load();
+    if (this.settings.translator === "endpoint") this.#key = await this.#o.keyFile.load(originOf(this.settings.endpoint.address));
     if (this.settings.urls.enabled) await this.#applyUrls();
   }
 
@@ -399,7 +402,7 @@ export class Controller {
 
   async setTranslator(translator: TranslatorChoice): Promise<void> {
     if (translator === this.settings.translator) return;
-    if (translator === "endpoint") this.#key = await this.#o.keyFile.load();
+    if (translator === "endpoint") this.#key = await this.#o.keyFile.load(originOf(this.settings.endpoint.address));
     await this.#reconnect(this.changeSettings({ translator }));
   }
 
@@ -413,17 +416,18 @@ export class Controller {
       model: change.model === undefined ? before.model : (change.model === "" ? null : change.model),
     };
     // The key was meant for the old server. Forgotten before anything can be sent to the new one.
-    const isOther = before.address !== null && readAddress(before.address)?.origin !== (endpoint.address === null ? null : readAddress(endpoint.address)?.origin);
-    if (isOther) this.#key = null;
+    const origin = originOf(endpoint.address);
+    const isOther = originOf(before.address) !== origin;
+    if (before.address !== null && isOther) this.#key = null;
     const saved = this.changeSettings({ endpoint });
-    await this.#reconnect(isOther ? Promise.all([saved, this.#o.keyFile.save(null)]) : saved);
+    await this.#reconnect(isOther ? Promise.all([saved, this.#o.keyFile.save(this.#key, origin)]) : saved);
   }
 
   async setEndpointKey(text: string | null): Promise<void> {
     const key = text?.trim() ?? null;
     if (key !== null && !isKey(key)) return;
     this.#key = key;
-    await this.#reconnect(this.#o.keyFile.save(key));
+    await this.#reconnect(this.#o.keyFile.save(key, originOf(this.settings.endpoint.address)));
   }
 
   async models(): Promise<ModelList> {

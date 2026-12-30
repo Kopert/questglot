@@ -65,7 +65,12 @@ function KeyField({ state }: { state: AppState }) {
         </label>
       )}
       {refused ? <p className="warning">This is not a key: it has spaces or other characters that keys do not have.</p> : null}
-      {key === "lost" ? <p className="warning">The saved key cannot be read any more. Enter it again.</p> : null}
+      {key === "lost" ? (
+        <>
+          <p className="warning">The saved key cannot be read any more. Enter it again, or remove it if none is needed.</p>
+          <button className="small" aria-label="Remove key" onClick={() => { void bridge.command({ type: "set-endpoint-key", key: null }); }}>Remove</button>
+        </>
+      ) : null}
       {key === "plain" ? <p className="quiet">The key is stored as plain text in Questglot's data folder, because the system's key store cannot be used here.</p> : null}
       {isSaved && state.endpoint.isOpen ? <p className="warning">This address starts with http, so the key and the pictures can be read by others on the way. Use https if the service offers it.</p> : null}
     </>
@@ -104,8 +109,8 @@ function EndpointFields({ state }: { state: AppState }) {
         return isUsable;
       }} />
       {refused ? <p className="warning">This is not an address. It should look like https://example.com/v1</p> : null}
-      <KeyField key={`key for ${host ?? ""}`} state={state} />
-      <ModelPicker key={`models of ${address ?? ""}`} model={model} />
+      <KeyField state={state} />
+      <ModelPicker host={host} model={model} />
       {address === null || model === null || state.endpoint.key === "lost" ? null : <ModelTest key={`test of ${model} at ${address}`} />}
       {host === null ? null : <p className="quiet">Pictures are sent to {host}.</p>}
     </>

@@ -3,7 +3,7 @@ import { buildSystemPrompt } from "../core/prompt.ts";
 import { parseRelativeResult } from "../core/result.ts";
 import type { Outcome, TranslationRequest, Translator } from "../core/translator.ts";
 import type { Failure, Usage } from "../shared/types.ts";
-import { send, type Answer, type Connection } from "./request.ts";
+import { clean, send, type Answer, type Connection } from "./request.ts";
 
 export interface EndpointOptions extends Connection {
   model: string;
@@ -80,7 +80,7 @@ export class EndpointTranslator implements Translator {
     const text = answerText(answer.json);
     const result = parseRelativeResult(text ?? "", request.original);
     if (result) return { ok: true, result };
-    log?.(`The answer of ${model} could not be read: ${text ?? JSON.stringify(answer.json)}`);
+    log?.(`The answer of ${model} could not be read: ${clean(text ?? JSON.stringify(answer.json), this.#options.key)}`);
     return { ok: false, failure: { kind: "malformed" } };
   }
 
