@@ -17,7 +17,7 @@ describe("settings", () => {
   test("start with nothing chosen and nothing switched on", async () => {
     const settings = await store.loadSettings();
     expect(settings).toMatchObject({
-      configDir: { mode: "unset" }, confirmedAccount: null, claudePath: null, model: "sonnet",
+      configDir: { mode: "unset" }, confirmedAccount: null, claudePath: null, model: "haiku",
       shortcuts: { capture: null, previous: null, next: null, view: null },
       urls: { enabled: false, port: 4817 }, onTop: false, overlay: false, activeProfile: null });
     expect(settings.urls.secret.length).toBeGreaterThanOrEqual(32);

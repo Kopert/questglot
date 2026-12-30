@@ -11,7 +11,7 @@ import { Field } from "./Field.tsx";
 import { ShortcutSettings } from "./ShortcutSettings.tsx";
 import { UrlSettings } from "./UrlSettings.tsx";
 
-const MODELS = [["sonnet", "Sonnet (suggested)"], ["opus", "Opus (uses more of your limits)"], ["haiku", "Haiku (uses less, misses more)"]] as const;
+const MODELS = [["haiku", "Haiku (default, uses the least)"], ["sonnet", "Sonnet (misreads less, uses more)"], ["opus", "Opus (uses the most)"]] as const;
 
 function Confirmed({ ask, warning, confirm, onConfirm }: { ask: string; warning: string; confirm: string; onConfirm: () => void }) {
   const [asking, setAsking] = useState(false);

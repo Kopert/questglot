@@ -507,7 +507,7 @@ describe("account", () => {
   test("changing the model starts a new translator and stops the old one", async () => {
     await prepare();
     await controller.changeSettings({ model: "opus" });
-    expect(translators.map((t) => t.model)).toEqual(["sonnet", "opus"]);
+    expect(translators.map((t) => t.model)).toEqual(["haiku", "opus"]);
     expect(translators[0]?.stop).toHaveBeenCalled();
   });
   test("resume does not get around a missing login", async () => {

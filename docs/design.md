@@ -115,7 +115,7 @@ them, and they are always sent. The settings page does not let locked facts exce
 - The app starts the installed Claude Code in the background and exchanges JSON lines with it. It finds `claude`
   automatically, or the user gives its path. If it is missing, the app links to the install page.
 - Options: no tools, no MCP servers, no user or project settings, no saved sessions, low effort, chosen model (default
-  Sonnet), and an empty working folder owned by the app, so no personal instructions leak in.
+  Haiku), and an empty working folder owned by the app, so no personal instructions leak in.
 - `/clear` is sent before every request; the app alone decides the context. If clearing or the process fails, or a
   request takes over 60 seconds **(proposed)**, the process is restarted.
 - The translator sits behind one interface: picture + context in, result out.

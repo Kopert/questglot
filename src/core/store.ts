@@ -79,7 +79,7 @@ const freshSettings = (): Settings => ({
   configDir: { mode: "unset" },
   confirmedAccount: null,
   claudePath: null,
-  model: "sonnet",
+  model: "haiku",
   shortcuts: { capture: null, previous: null, next: null, view: null },
   urls: { enabled: false, port: 4817, secret: newSecret() },
   onTop: false,
