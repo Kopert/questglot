@@ -67,7 +67,7 @@ async function start(): Promise<void> {
   const shortcuts = new Shortcuts({
     register: (accelerator, listener) => globalShortcut.register(accelerator, listener),
     unregister: (accelerator) => { globalShortcut.unregister(accelerator); },
-    run: (action) => { void controller.run(action); },
+    pressed: (action) => { void controller.shortcutPressed(action, window.isFocused()); },
     onChange: () => { controller.shortcutsChanged(); },
     cleanUp,
   });

@@ -112,29 +112,54 @@ test("model and Claude path are saved and used", async ({ app }) => {
   await settings(page).getByRole("textbox", { name: "Path of Claude Code" }).press("Enter");
   await expect(settings(page)).toContainText("Claude Code was not found");
 });
-test("a shortcut is set by pressing it, tested, and cleared", async ({ app }) => {
+test("a shortcut is set by pressing it, lights up with each press, and is cleared", async ({ app }) => {
   await app.prepare();
   const page = await open(app);
   await app.electron.evaluate(({ globalShortcut }) => {
-    globalShortcut.register = (_key: unknown, press: () => void) => { Object.assign(globalThis, { press }); return true; };
+    const pressed: Record<string, () => void> = {};
+    globalShortcut.register = (name: unknown, press: () => void) => { pressed[String(name)] = press; Object.assign(globalThis, { pressed }); return true; };
   });
+  const press = (name: string): Promise<void> => app.electron.evaluate((_electron, wanted) => {
+    const all: unknown = Reflect.get(globalThis, "pressed");
+    const one: unknown = typeof all === "object" && all ? Reflect.get(all, wanted) : null;
+    if (typeof one === "function") Reflect.apply(one, undefined, []);
+  }, name);
   const row = settings(page).getByRole("group", { name: "Capture" });
-  await expect(row).toContainText("Not set");
-  await row.getByRole("button", { name: "Set" }).click();
+  const set = row.getByRole("button", { name: "Set" });
+  const recording = row.getByRole("button", { name: "Press the keys…" });
+  await set.click();
   await page.keyboard.press("Control+Alt+F9");
   await expect(row).toContainText("switches to a text console");
-  await row.getByRole("button", { name: "Set" }).click();
-  await page.keyboard.press("Control+Alt+Digit8");
-  await expect(row).toContainText("Ctrl+Alt+8");
-  await expect(row).toContainText("Press it now");
-  await app.electron.evaluate(() => {
-    const press: unknown = Reflect.get(globalThis, "press");
-    if (typeof press === "function") Reflect.apply(press, undefined, []);
-  });
-  await expect(row).toContainText("Works");
-  await expect.poll(async () => (await app.store.loadSettings()).shortcuts.capture).toBe("Control+Alt+8");
+  await set.click();
+  await page.keyboard.press("Control+CapsLock");
+  await expect(row).toContainText("This key cannot be used");
+  await set.click();
+  await recording.click();
+  await expect(recording).toBeHidden();
+  await set.click();
+  await page.keyboard.press("Control+Backquote");
+  await expect(row).toContainText("Ctrl+`");
+  const height = (await row.boundingBox())?.height;
+  await expect(row.getByTestId("flash")).toHaveCount(0);
+  await press("Control+`");
+  await expect(row.getByTestId("flash")).toHaveAttribute("data-presses", "1");
+  await press("Control+`");
+  await expect(row.getByTestId("flash")).toHaveAttribute("data-presses", "2");
+  expect((await row.boundingBox())?.height).toBe(height);
+  // The same keys again: some systems hand them only to the shortcut and not to the window.
+  await set.click();
+  await page.keyboard.press("Control+Backquote");
+  await expect(recording).toBeHidden();
+  await set.click();
+  await press("Control+`");
+  await expect(recording).toBeHidden();
+  const next = settings(page).getByRole("group", { name: "Next" });
+  await next.getByRole("button", { name: "Set" }).click();
+  await press("Control+`");
+  await expect(next).toContainText("already used for another action");
+  await expect.poll(async () => (await app.store.loadSettings()).shortcuts).toMatchObject({ capture: "Control+`", next: null });
   await row.getByRole("button", { name: "Clear" }).click();
-  await expect(row).toContainText("Not set");
+  await expect(row).not.toContainText("Ctrl+`");
 });
 test("URLs can be switched on, copied and replaced", async ({ app }) => {
   await app.prepare();

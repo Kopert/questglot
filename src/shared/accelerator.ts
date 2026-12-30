@@ -5,10 +5,14 @@ export type AcceleratorCheck =
 const MODIFIERS = ["Control", "Alt", "Shift", "Super"] as const;
 const NAMED: Readonly<Record<string, string>> = {
   ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Home: "Home", End: "End", PageUp: "PageUp", PageDown: "PageDown",
+  Tab: "Tab", Enter: "Return", Backspace: "Backspace", PrintScreen: "PrintScreen",
   Insert: "Insert", Delete: "Delete", Space: "Space", NumpadAdd: "numadd", NumpadSubtract: "numsub", NumpadMultiply: "nummult",
   NumpadDivide: "numdiv", NumpadDecimal: "numdec",
 };
-const KEYS = new Set(Object.values(NAMED));
+const PUNCTUATION: Readonly<Record<string, string>> = {
+  Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/",
+};
+const KEYS = new Set([...Object.values(NAMED), ...Object.values(PUNCTUATION)]);
 const isFunctionKey = (key: string): boolean => /^F([1-9]|1\d|2[0-4])$/.test(key);
 
 function parse(accelerator: string): { modifiers: string[]; key: string } | null {
@@ -49,6 +53,14 @@ function letter(code: string, typed: string, layout: ReadonlyMap<string, string>
   return /^Key([A-Z])$/.exec(code)?.[1] ?? null;
 }
 
+/** The character without Shift. Null for keys that hold something else on this keyboard, such as "ö". */
+function punctuation(code: string, layout: ReadonlyMap<string, string> | undefined): string | null {
+  const usual = PUNCTUATION[code];
+  if (usual === undefined) return null;
+  const printed = layout?.get(code) ?? usual;
+  return Object.values(PUNCTUATION).includes(printed) ? printed : null;
+}
+
 function keyName(code: string): string | null {
   const digit = /^Digit(\d)$/.exec(code);
   if (digit) return digit[1] ?? null;
@@ -61,7 +73,7 @@ function keyName(code: string): string | null {
 export function acceleratorFromKey(
   event: { code: string; key: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }, layout?: ReadonlyMap<string, string>,
 ): string | null {
-  const key = letter(event.code, event.key, layout) ?? keyName(event.code);
+  const key = letter(event.code, event.key, layout) ?? punctuation(event.code, layout) ?? keyName(event.code);
   if (key === null) return null;
   const down = { Control: event.ctrlKey, Alt: event.altKey, Shift: event.shiftKey, Super: event.metaKey };
   return [...MODIFIERS.filter((name) => down[name]), key].join("+");

@@ -101,9 +101,12 @@ code { display: block; width: 100%; padding: 8px; background: #000; border-radiu
 .settings li { display: grid; grid-template-columns: 1fr 20px auto; align-items: center; gap: 6px; }
 .settings form { width: 100%; flex-wrap: nowrap; }
 .settings form input { flex: 1; min-width: 0; }
-.shortcut { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; }
+.shortcut { position: relative; width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; }
 .shortcut legend { padding: 0 4px; color: var(--quiet); }
 .shortcut p { width: 100%; }
+.shortcut > :not(.flash) { position: relative; }
+.flash { position: absolute; inset: 0; border-radius: 5px; background: var(--accent); opacity: 0; animation: flash 0.9s ease-out; }
+@keyframes flash { from { opacity: 0.55; } to { opacity: 0; } }
 kbd { padding: 3px 8px; border: 1px solid var(--line); border-radius: 5px; background: #000; font: inherit; }
 .warning { color: var(--warning); }
 .speaker { color: var(--accent); font-size: 13px; }

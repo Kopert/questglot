@@ -23,7 +23,7 @@ export interface ControllerOptions {
   now: () => number;
   system: System;
   shortcuts: {
-    readonly states: Readonly<Record<Action, ShortcutState>>;
+    readonly states: Readonly<Record<Action, { state: ShortcutState; presses: number }>>;
     load: (keys: Settings["shortcuts"]) => void;
     set: (action: Action, accelerator: string | null) => void;
   };
@@ -69,6 +69,7 @@ export class Controller {
   #urlError: string | null = null;
   #onTopPossible: boolean;
   #streaming = false;
+  #settingsOpen = false;
   #problem: Problem | null = null;
   #lastCapture: Promise<unknown> = Promise.resolve();
   #lastCheck: Promise<unknown> = Promise.resolve();
@@ -299,6 +300,15 @@ export class Controller {
     await this.changeSettings({ shortcuts: { ...this.settings.shortcuts, [action]: accelerator } });
   }
 
+  setSettingsOpen(open: boolean): void {
+    this.#settingsOpen = open;
+  }
+
+  /** With the settings in front the user is trying shortcuts out, which should not send captures to Claude. */
+  async shortcutPressed(action: Action, windowHasFocus: boolean): Promise<void> {
+    if (!(this.#settingsOpen && windowHasFocus)) await this.run(action);
+  }
+
   shortcutsChanged(): void {
     this.#changed();
   }
@@ -306,7 +316,7 @@ export class Controller {
   #shortcutStates(): AppState["shortcuts"] {
     const { shortcuts } = this.settings;
     const { states } = this.#o.shortcuts;
-    const of = (action: Action): AppState["shortcuts"][Action] => ({ accelerator: shortcuts[action], state: states[action] });
+    const of = (action: Action): AppState["shortcuts"][Action] => ({ accelerator: shortcuts[action], ...states[action] });
     return { capture: of("capture"), previous: of("previous"), next: of("next"), view: of("view") };
   }
 

@@ -16,6 +16,10 @@ describe("checkAccelerator", () => {
     ["F8", "win32", false, { ok: true, warning: null }],
     ["A", "win32", false, { ok: false, reason: "invalid" }],
     ["Shift+A", "win32", false, { ok: false, reason: "invalid" }],
+    ["Control+`", "win32", false, { ok: true, warning: null }],
+    ["Control+-", "linux", true, { ok: true, warning: null }],
+    ["Shift+`", "win32", false, { ok: false, reason: "invalid" }],
+    ["Control+PrintScreen", "win32", false, { ok: true, warning: null }],
     ["Control+", "win32", false, { ok: false, reason: "invalid" }],
     ["Control+Nonsense", "win32", false, { ok: false, reason: "invalid" }],
     ["", "win32", false, { ok: false, reason: "invalid" }],
@@ -37,6 +41,18 @@ test("keys are read by their place on the keyboard, not the character they type"
   expect(key("IntlRo", { ctrl: true })).toBeNull();
 });
 
+test("punctuation keys can be used", () => {
+  expect(key("Backquote", { ctrl: true })).toBe("Control+`");
+  expect(key("Minus", { ctrl: true })).toBe("Control+-");
+  expect(key("Backslash", { alt: true })).toBe("Alt+\\");
+  expect(key("Tab", { ctrl: true })).toBe("Control+Tab");
+  expect(key("Enter", { ctrl: true })).toBe("Control+Return");
+  const german = new Map([["Backquote", "^"], ["Slash", "-"], ["Semicolon", "ö"]]);
+  const press = (code: string) => acceleratorFromKey({ code, key: "", ctrlKey: true, altKey: false, shiftKey: false, metaKey: false }, german);
+  expect(press("Slash")).toBe("Control+-");
+  expect(press("Backquote")).toBeNull();
+  expect(press("Semicolon")).toBeNull();
+});
 test("letters follow the keyboard layout", () => {
   const press = (code: string, typed: string, layout?: ReadonlyMap<string, string>) =>
     acceleratorFromKey({ code, key: typed, ctrlKey: true, altKey: true, shiftKey: false, metaKey: false }, layout);

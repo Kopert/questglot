@@ -16,7 +16,8 @@ let frames: number;
 let controller: Controller;
 const urls = { start: vi.fn((_port: number, _secret: string) => Promise.resolve()), stop: vi.fn(() => Promise.resolve()) };
 const system = { platform: "linux" as const, wayland: true, kde: true };
-const shortcuts = { states: { capture: "unset", previous: "unset", next: "unset", view: "unset" } as const, load: vi.fn(), set: vi.fn() };
+const unset = { state: "unset", presses: 0 } as const;
+const shortcuts = { states: { capture: unset, previous: unset, next: unset, view: unset }, load: vi.fn(), set: vi.fn() };
 const setOnTop = vi.fn((_on: boolean): Promise<"applied" | "unsupported"> => Promise.resolve("applied"));
 const grab = vi.fn(async (_crop: Crop): Promise<Frame | null> => { frames += 1; return { png: new Uint8Array([frames]), width: 640, height: 480 }; });
 
@@ -346,13 +347,24 @@ describe("shortcuts and always on top", () => {
   test("a shortcut is registered, saved and loaded at the next start", async () => {
     await controller.setShortcut("capture", "Control+Alt+8");
     expect(shortcuts.set).toHaveBeenCalledWith("capture", "Control+Alt+8");
-    expect(controller.state.shortcuts.capture).toEqual({ accelerator: "Control+Alt+8", state: "unset" });
+    expect(controller.state.shortcuts.capture).toEqual({ accelerator: "Control+Alt+8", state: "unset", presses: 0 });
     const again = make();
     await again.start();
     expect(shortcuts.load).toHaveBeenLastCalledWith({ capture: "Control+Alt+8", previous: null, next: null, view: null });
     await again.stop();
     await controller.setShortcut("capture", null);
     expect(controller.settings.shortcuts.capture).toBeNull();
+  });
+  test("while the settings are in front, a shortcut is only tried out", async () => {
+    await prepare();
+    controller.setSettingsOpen(true);
+    await controller.shortcutPressed("capture", true);
+    expect(controller.state.count).toBe(0);
+    await controller.shortcutPressed("capture", false);
+    expect(controller.state.count).toBe(1);
+    controller.setSettingsOpen(false);
+    await controller.shortcutPressed("capture", true);
+    expect(controller.state.count).toBe(2);
   });
   test("unusable shortcuts are not registered", async () => {
     await controller.setShortcut("capture", "Control+Alt+8");

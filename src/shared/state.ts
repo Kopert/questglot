@@ -13,8 +13,8 @@ export interface System {
   kde: boolean;
 }
 
-/** `waiting` for its first press; `working` only after one. */
-export type ShortcutState = "unset" | "waiting" | "working" | "failed";
+/** `refused` when the system says that another program has it. */
+export type ShortcutState = "unset" | "set" | "refused";
 
 /** Everything the window shows. `capture` is the one on screen, `index` its place among `count`. */
 export interface AppState {
@@ -34,7 +34,7 @@ export interface AppState {
   streaming: boolean;
   onTop: boolean;
   onTopPossible: boolean;
-  shortcuts: Record<Action, { accelerator: string | null; state: ShortcutState }>;
+  shortcuts: Record<Action, { accelerator: string | null; state: ShortcutState; presses: number }>;
   model: string;
   claudePath: string | null;
   system: System;
