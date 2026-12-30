@@ -86,6 +86,8 @@ up to 9 in parallel. Output: source, English, pixel box, new facts, note. Median
 
 ## Windows test (2026-12-29, Electron 45.8.2 throwaway app, run by the user)
 - Built on Linux with `electron-builder --win portable`; neither Wine nor a Windows runner was needed.
+  The user unpacked the `.exe` and ran the files inside, as with a `.zip`. Running the self-unpacking `.exe` itself was not
+  tested; the design no longer uses that format.
 - **Windowed game:** the right window was captured, also while covered. The picture includes the title bar and borders
   (1442x1132), so cropping is needed.
 - **Borderless fullscreen game:** listed and captured at 2560x1440.

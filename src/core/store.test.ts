@@ -1,0 +1,110 @@
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { capture, fact, profile, result } from "../../tests/support/samples.ts";
+import { Store } from "./store.ts";
+
+let root: string;
+let store: Store;
+const png = new Uint8Array([137, 80, 78, 71]);
+const captures = (): string => join(root, "profiles", "p1", "captures");
+
+beforeEach(async () => { root = await mkdtemp(join(tmpdir(), "José Silva ")); store = new Store(root); });
+afterEach(async () => { await rm(root, { recursive: true }); });
+
+describe("settings", () => {
+  test("start with nothing chosen and nothing switched on", async () => {
+    const settings = await store.loadSettings();
+    expect(settings).toMatchObject({
+      configDir: { mode: "unset" }, confirmedAccount: null, claudePath: null, model: "sonnet",
+      shortcuts: { capture: null, previous: null, next: null, view: null },
+      urls: { enabled: false, port: 4817 }, onTop: false, overlay: false, activeProfile: null });
+    expect(settings.urls.secret.length).toBeGreaterThanOrEqual(32);
+  });
+  test("keep the first secret, and give another installation a different one", async () => {
+    const { urls } = await store.loadSettings();
+    expect((await new Store(root).loadSettings()).urls.secret).toBe(urls.secret);
+    expect((await new Store(join(root, "other")).loadSettings()).urls.secret).not.toBe(urls.secret);
+  });
+  test("survive a reload", async () => {
+    const settings = { ...await store.loadSettings(), configDir: { mode: "folder" as const, path: "/tmp/José Silva/claude" }, onTop: true };
+    await store.saveSettings(settings);
+    expect(await new Store(root).loadSettings()).toEqual(settings);
+  });
+  test("start again after damage, keeping the damaged file", async () => {
+    await store.loadSettings();
+    await writeFile(join(root, "settings.json"), '{"model":');
+    expect((await store.loadSettings()).configDir).toEqual({ mode: "unset" });
+    expect(await readFile(join(root, "settings.json.damaged"), "utf8")).toBe('{"model":');
+  });
+  test("saved at the same moment end with the last one", async () => {
+    const settings = await store.loadSettings();
+    await Promise.all(["a", "b", "c", "d", "e"].map((model) => store.saveSettings({ ...settings, model })));
+    expect((await store.loadSettings()).model).toBe("e");
+  });
+});
+
+describe("profiles", () => {
+  test("survive a reload and can be deleted with their history", async () => {
+    const saved = profile({ facts: [fact("a", "A", true)] });
+    expect(await store.listProfiles()).toEqual([]);
+    await store.saveProfile(saved);
+    await store.addCapture("p1", capture("c1"), png);
+    expect(await new Store(root).listProfiles()).toEqual([saved]);
+    await store.deleteProfile("p1");
+    expect(await store.listProfiles()).toEqual([]);
+    expect(await readdir(join(root, "profiles"))).toEqual([]);
+  });
+  test("with a damaged file still give access to their history", async () => {
+    await store.saveProfile(profile());
+    await writeFile(join(root, "profiles", "p1", "profile.json"), "{");
+    expect(await store.listProfiles()).toMatchObject([{ id: "p1", name: "Recovered profile", targetLanguage: "English" }]);
+    expect(await readFile(join(root, "profiles", "p1", "profile.json.damaged"), "utf8")).toBe("{");
+  });
+});
+
+describe("captures", () => {
+  test("survive a reload in order, with their pictures", async () => {
+    const [first, second] = [capture("a1"), capture("b2", { result: result({ blocks: [{ source: "s", translation: "t", speaker: "x", box: { x1: 1, y1: 2, x2: 3, y2: 4 } }] }) })];
+    await store.addCapture("p1", second, png);
+    await store.addCapture("p1", first, png);
+    const again = new Store(root);
+    expect(await again.loadCaptures("p1")).toEqual({ captures: [first, second], damaged: [] });
+    expect(new Uint8Array(await again.readImage("p1", "a1"))).toEqual(png);
+  });
+  test("interrupted during translation are waiting again", async () => {
+    await store.addCapture("p1", capture("a", { state: "waiting", result: null }), png);
+    await store.saveCapture("p1", capture("a", { state: "translating", result: null }));
+    expect((await store.loadCaptures("p1")).captures[0]?.state).toBe("waiting");
+  });
+  test("that are damaged are reported and kept, and the others load", async () => {
+    for (const id of ["a", "b", "c"]) await store.addCapture("p1", capture(id), png);
+    await writeFile(join(captures(), "a.json"), '{"id":"a","tak');
+    await rm(join(captures(), "c.png"));
+    const loaded = await store.loadCaptures("p1");
+    expect(loaded.captures.map((c) => c.id)).toEqual(["b"]);
+    expect(loaded.damaged).toEqual(["a", "c"]);
+    expect(await readdir(captures())).toEqual(expect.arrayContaining(["a.json", "a.png", "c.json"]));
+  });
+  test("get no entry when their picture cannot be written", async () => {
+    await mkdir(join(captures(), "a.png", "in the way"), { recursive: true });
+    await expect(store.addCapture("p1", capture("a"), png)).rejects.toThrow();
+    expect(await readdir(captures())).toEqual(["a.png"]);
+  });
+  test("can be deleted", async () => {
+    await store.addCapture("p1", capture("a"), png);
+    await store.deleteCapture("p1", "a");
+    expect(await readdir(captures())).toEqual([]);
+  });
+  test("of a new profile are empty", async () => {
+    expect(await store.loadCaptures("p1")).toEqual({ captures: [], damaged: [] });
+  });
+});
+
+test.each(["..", "../x", "a/b", "a\\b", "", "a.b"])("the ID %j is rejected", async (id) => {
+  await expect(store.readImage("p1", id)).rejects.toThrow("Invalid ID");
+  await expect(store.addCapture(id, capture("a"), png)).rejects.toThrow("Invalid ID");
+  await expect(store.saveCapture("p1", capture(id))).rejects.toThrow("Invalid ID");
+  await expect(store.deleteProfile(id)).rejects.toThrow("Invalid ID");
+});
