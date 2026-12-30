@@ -24,7 +24,7 @@ let controller: Controller;
 const urls = { start: vi.fn((_port: number, _secret: string) => Promise.resolve()), stop: vi.fn(() => Promise.resolve()) };
 const system = { platform: "linux" as const, wayland: true, kde: true };
 const unset = { state: "unset", presses: 0 } as const;
-const shortcuts = { states: { capture: unset, previous: unset, next: unset, view: unset }, load: vi.fn(), set: vi.fn() };
+const shortcuts = { states: { capture: unset, previous: unset, next: unset, view: unset, redo: unset }, load: vi.fn(), set: vi.fn() };
 const setOnTop = vi.fn((_on: boolean): Promise<"applied" | "unsupported"> => Promise.resolve("applied"));
 const grab = vi.fn(async (_crop: Crop): Promise<Frame | null> => { frames += 1; return { png: new Uint8Array([frames]), width: 640, height: 480 }; });
 
@@ -425,7 +425,7 @@ describe("shortcuts and always on top", () => {
     expect(controller.state.shortcuts.capture).toEqual({ accelerator: "Control+Alt+8", state: "unset", presses: 0 });
     const again = make();
     await again.start();
-    expect(shortcuts.load).toHaveBeenLastCalledWith({ capture: "Control+Alt+8", previous: null, next: null, view: null });
+    expect(shortcuts.load).toHaveBeenLastCalledWith({ capture: "Control+Alt+8", previous: null, next: null, view: null, redo: null });
     await again.stop();
     await controller.setShortcut("capture", null);
     expect(controller.settings.shortcuts.capture).toBeNull();
@@ -448,7 +448,7 @@ describe("shortcuts and always on top", () => {
     await controller.shortcutKeysFound(same);
     expect(save).not.toHaveBeenCalled();
     await controller.shortcutKeysFound({ ...same, capture: null, next: "Control+9" });
-    expect((await store.loadSettings()).shortcuts).toEqual({ capture: null, previous: null, next: "Control+9", view: null });
+    expect((await store.loadSettings()).shortcuts).toEqual({ capture: null, previous: null, next: "Control+9", view: null, redo: null });
   });
   test("unusable shortcuts are not registered", async () => {
     await controller.setShortcut("capture", "Control+Alt+8");
@@ -582,6 +582,33 @@ describe("account", () => {
     await prepare();
     controller.resume();
     expect(controller.state.queue).toMatchObject({ reason: "auth" });
+  });
+});
+
+describe("redo", () => {
+  test("translates the capture on screen again, not the newest", async () => {
+    expect(await controller.run("redo")).toEqual({ ok: false, reason: "no-account" });
+    await prepare();
+    expect(await controller.run("redo")).toEqual({ ok: true });
+    await controller.run("capture");
+    await controller.run("capture");
+    await done().toBe("done");
+    await controller.run("previous");
+    const { requests } = translators.at(-1)?.translator ?? { requests: [] };
+    const first = requests[0];
+    await controller.run("redo");
+    await expect.poll(() => controller.state.capture?.result?.blocks[0]?.translation).toBe("t3");
+    expect(requests).toHaveLength(3);
+    expect(requests[2]?.png).toEqual(first?.png);
+    expect(controller.state).toMatchObject({ index: 0, count: 2 });
+  });
+  test("needs no window", async () => {
+    await prepare();
+    await controller.run("capture");
+    await done().toBe("done");
+    controller.setStreaming(false);
+    expect(await controller.run("redo")).toEqual({ ok: true });
+    await expect.poll(() => controller.state.capture?.result?.blocks[0]?.translation).toBe("t2");
   });
 });
 

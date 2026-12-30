@@ -32,6 +32,13 @@ export const requestBody = (model: string, { png, context }: Pick<TranslationReq
   ],
 });
 
+/** Thinking counts as part of the answer, so a long thought can leave no room for the rest. */
+const cutOff = z.object({ choices: z.tuple([z.union([
+  z.object({ finish_reason: z.literal("length") }),
+  z.object({ message: z.union([z.object({ reasoning: z.string().min(1) }), z.object({ reasoning_content: z.string().min(1) })]) }),
+])]).rest(z.unknown()) });
+const NO_ROOM = "The model stopped before its answer was complete, often after long thinking. Redo it, or choose another model.";
+
 /** The words of the model, or null when the answer has none. */
 export const answerText = (json: unknown): string | null => completion.safeParse(json).data?.choices[0].message.content ?? null;
 
@@ -81,7 +88,8 @@ export class EndpointTranslator implements Translator {
     const result = parseRelativeResult(text ?? "", request.original);
     if (result) return { ok: true, result };
     log?.(`The answer of ${model} could not be read: ${clean(text ?? JSON.stringify(answer.json), this.#options.key)}`);
-    return { ok: false, failure: { kind: "malformed" } };
+    const isCutOff = cutOff.safeParse(answer.json).success;
+    return { ok: false, failure: isCutOff ? { kind: "unavailable", message: NO_ROOM } : { kind: "malformed" } };
   }
 
   #failure(answer: Exclude<Answer, { kind: "ok" }>): Failure {

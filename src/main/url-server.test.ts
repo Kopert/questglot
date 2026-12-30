@@ -40,7 +40,7 @@ beforeEach(async () => {
 });
 afterEach(async () => { await server.stop(); });
 
-test.each<Action>(["capture", "previous", "next", "view"])("/%s runs the action", async (action) => {
+test.each<Action>(["capture", "previous", "next", "view", "redo"])("/%s runs the action", async (action) => {
   expect(await get(`/${secret}/${action}`)).toEqual({ status: 200, body: { ok: true } });
   expect(ran).toEqual([action]);
 });

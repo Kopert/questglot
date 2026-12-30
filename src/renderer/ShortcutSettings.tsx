@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
+import { ACTIONS, perAction, type Action } from "../shared/actions.ts";
 import { acceleratorFromKey, checkAccelerator, goesByCharacter } from "../shared/accelerator.ts";
 import type { AppState } from "../shared/state.ts";
-import type { Action } from "../shared/types.ts";
-import { ACTIONS, ACTION_NAMES } from "./actions.ts";
+import { ACTION_NAMES } from "./actions.ts";
 import { bridge } from "./bridge.ts";
 
 const REFUSED = {
@@ -93,7 +93,7 @@ export function ShortcutSettings({ state }: { state: AppState }) {
 
   const toggle = (action: Action): void => {
     setMessage(null);
-    const presses = { capture: shortcuts.capture.presses, previous: shortcuts.previous.presses, next: shortcuts.next.presses, view: shortcuts.view.presses };
+    const presses = perAction((name) => shortcuts[name].presses);
     setRecording(recording?.action === action ? null : { action, presses });
   };
   const kde = goesByCharacter(system);
@@ -102,7 +102,7 @@ export function ShortcutSettings({ state }: { state: AppState }) {
       <h3>Shortcuts</h3>
       <p className="quiet">
         They work while the game has the focus. Press one here to test it: it lights up and does nothing else.
-        {kde ? " KDE asks once, for all four together. You can also change them in KDE's System Settings." : ""}
+        {kde ? " KDE asks once, for all of them together. You can also change them in KDE's System Settings." : ""}
       </p>
       {ACTIONS.map((action) => (
         <Row key={action} action={action} state={state} recording={recording?.action === action} message={message?.action === action ? message.text : null}

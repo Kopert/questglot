@@ -1,3 +1,4 @@
+import { ACTIONS, perAction, type PerAction } from "../shared/actions.ts";
 import type { ShortcutState } from "../shared/state.ts";
 import type { Action } from "../shared/types.ts";
 
@@ -7,7 +8,6 @@ export interface ShortcutOptions {
   pressed: (action: Action) => void;
   onChange: () => void;
 }
-type PerAction<T> = Record<Action, T>;
 interface Shortcut {
   accelerator: string | null;
   state: ShortcutState;
@@ -18,7 +18,7 @@ const unset = (): Shortcut => ({ accelerator: null, state: "unset", presses: 0 }
 /** Global shortcuts. Some systems claim to have registered a key that never arrives, so presses are counted for the window to show. */
 export class Shortcuts {
   readonly #o: ShortcutOptions;
-  readonly #shortcuts: PerAction<Shortcut> = { capture: unset(), previous: unset(), next: unset(), view: unset() };
+  readonly #shortcuts: PerAction<Shortcut> = perAction(unset);
 
   constructor(options: ShortcutOptions) {
     this.#o = options;
@@ -29,12 +29,12 @@ export class Shortcuts {
       const { state, presses } = this.#shortcuts[action];
       return { state, presses };
     };
-    return { capture: of("capture"), previous: of("previous"), next: of("next"), view: of("view") };
+    return perAction(of);
   }
 
   /** Registers the saved shortcuts when the app starts. */
   load(keys: Readonly<PerAction<string | null>>): void {
-    for (const action of ["capture", "previous", "next", "view"] as const) this.#register(action, keys[action]);
+    for (const action of ACTIONS) this.#register(action, keys[action]);
     this.#o.onChange();
   }
 

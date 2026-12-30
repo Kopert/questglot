@@ -7,6 +7,7 @@ import { fact, profile, result, said } from "../../tests/support/samples.ts";
 import type { Failure } from "../shared/types.ts";
 import { Queue } from "./queue.ts";
 import { Store } from "./store.ts";
+import type { Outcome } from "./translator.ts";
 
 const size = { width: 1440, height: 1080 };
 const failed = (failure: Failure) => ({ ok: false as const, failure });
@@ -95,7 +96,7 @@ describe("context", () => {
     const second = await queue.add(png(2), size);
     await queue.add(png(3), size);
     await settled();
-    await queue.retry(second.id);
+    await queue.redo(second.id);
     await settled();
     expect(translator.requests.at(-1)?.context.recent).toEqual([{ source: "one", translation: "One" }]);
   });
@@ -279,4 +280,75 @@ test("a correction is dropped when its line was deleted meanwhile", async () => 
   await queue.add(png(3), size);
   await settled();
   expect(translations()).toEqual(["One", "Three"]);
+});
+
+describe("redo", () => {
+  const add = async (...outcomes: Outcome[]): Promise<string> => {
+    translator.answers.push(...outcomes);
+    const { id } = await queue.add(png(1), size);
+    await settled();
+    return id;
+  };
+  const good = (translation: string): Outcome => ({ ok: true, result: said("a", translation) });
+
+  test("keeps the old translation in sight until the new one is there", async () => {
+    const id = await add(good("Old"));
+    const seen: unknown[] = [];
+    translator.onRequest = () => { seen.push([states(), translations()]); return Promise.resolve(); };
+    translator.answers.push(good("New"));
+    await queue.redo(id);
+    await settled();
+    expect(seen).toEqual([[["translating"], ["Old"]]]);
+    expect(translations()).toEqual(["New"]);
+    expect((await new Store(root).loadCaptures("p1")).captures).toEqual(queue.captures);
+  });
+  test("that fails keeps the old translation and says why", async () => {
+    const id = await add(good("Old"), failed({ kind: "malformed" }), failed({ kind: "malformed" }));
+    await queue.redo(id);
+    await settled();
+    expect(queue.captures[0]).toMatchObject({ state: "done", failure: { kind: "malformed" }, result: { blocks: [{ translation: "Old" }] } });
+    expect((await new Store(root).loadCaptures("p1")).captures).toEqual(queue.captures);
+    await queue.redo(id);
+    await settled();
+    expect(queue.captures[0]).toMatchObject({ state: "done", failure: null });
+  });
+  test("asked for twice is done once", async () => {
+    const id = await add(good("Old"));
+    let release = (): void => undefined;
+    translator.hold = new Promise((resolve) => { release = resolve; });
+    await Promise.all([queue.redo(id), queue.redo(id)]);
+    await expect.poll(() => translator.requests.length).toBe(2);
+    await queue.redo(id);
+    release();
+    await settled();
+    expect(translator.requests).toHaveLength(2);
+  });
+  test("leaves the capture before it alone", async () => {
+    await add(good("First"));
+    translator.answers.push(good("Second"), { ok: true, result: { ...said("b", "Again"), previousCorrection: "Changed" } });
+    const { id } = await queue.add(png(2), size);
+    await settled();
+    await queue.redo(id);
+    await settled();
+    expect(translations()).toEqual(["First", "Again"]);
+  });
+  test("waits through a pause, also with its old translation", async () => {
+    const id = await add(good("Old"), failed({ kind: "limit", resetsAt: null }), good("New"));
+    await queue.redo(id);
+    await settled();
+    expect(queue.captures[0]).toMatchObject({ state: "waiting", result: { blocks: [{ translation: "Old" }] } });
+    queue.resume();
+    await settled();
+    expect(translations()).toEqual(["New"]);
+  });
+  test("is no longer marked as updated by a later capture", async () => {
+    const id = await add(good("Half"));
+    translator.answers.push({ ok: true, result: { ...said("b", "Rest"), previousCorrection: "Better" } });
+    await queue.add(png(2), size);
+    await settled();
+    expect(queue.captures[0]?.updated).toBe(true);
+    await queue.redo(id);
+    await settled();
+    expect(queue.captures[0]?.updated).toBe(false);
+  });
 });

@@ -6,6 +6,7 @@ Questglot captures a game window, translates the text in it with an AI model, an
 drawn over the picture. It is meant for playing games in languages you don't read, on Windows and Linux.
 
 - Capture the chosen game window with a button, a keyboard shortcut or a local URL, such as from a Stream Deck.
+- Translate a capture again when the result is not good, also with another model.
 - Read the original text and its translation below the picture, or see the translation drawn over the picture.
 - Names and story are remembered for each game, while the model is sent only a short summary.
 - Translate with your Claude account, or with any model that can read pictures: at a service, or on your own computer.
@@ -71,7 +72,8 @@ Crop**, because the desktop does not tell apps where they are.
 There are none until you set them under **Settings → Questglot → Shortcuts**. While you have them in
 view, pressing one only makes it light up, so you can test it.
 
-- **KDE Plasma on Wayland** asks once, at the first start, whether Questglot may have its four shortcuts. Accept it, with or
+- **KDE Plasma on Wayland** asks once, at the first start, whether Questglot may have its shortcuts, and again after an update that
+  brings a new one. Accept it, with or
   without keys. You can change the keys in Questglot or in KDE's System Settings.
   Keys with Shift are shown as the character they type, such as `Ctrl+*`.
 - **Other Wayland desktops** may not support shortcuts for apps. Use URLs there.

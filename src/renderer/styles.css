@@ -54,7 +54,7 @@ footer { border-top: 1px solid var(--line); color: var(--quiet); font-size: 13px
 .notice button { flex: none; white-space: nowrap; }
 .stacked { display: grid; justify-content: stretch; margin: 0; }
 .small { padding: 1px 9px; font-size: 13px; }
-.question { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.question { display: flex; flex-wrap: wrap; margin-left: auto; align-items: center; justify-content: flex-end; gap: 8px; }
 .browse { width: 100%; display: flex; align-items: center; gap: 8px; }
 .browse > :last-child { margin-left: auto; }
 .usage { flex: none; white-space: nowrap; }
@@ -64,6 +64,7 @@ footer { border-top: 1px solid var(--line); color: var(--quiet); font-size: 13px
 .translation { font-size: 17px; white-space: pre-wrap; }
 .quiet { color: var(--quiet); }
 .note { margin-top: 12px; color: var(--warning); font-size: 14px; }
+.note.first { margin: 0 0 12px; overflow-wrap: anywhere; }
 .badge { float: right; padding: 0 7px; border: 1px solid var(--accent); border-radius: 10px; color: var(--accent); font-size: 12px; }
 .failure { display: grid; gap: 8px; justify-items: start; overflow-wrap: anywhere; }
 

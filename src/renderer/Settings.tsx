@@ -2,10 +2,10 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import type { AppState } from "../shared/state.ts";
 import type { Profile } from "../shared/types.ts";
 import { bridge } from "./bridge.ts";
-import { run } from "./ActionBar.tsx";
+import { run } from "./actions.ts";
 import { CaptureView } from "./CaptureView.tsx";
 import { CropSettings } from "./CropSettings.tsx";
-import { DeleteCapture } from "./DeleteCapture.tsx";
+import { CaptureButtons } from "./CaptureButtons.tsx";
 import { FactSettings } from "./FactSettings.tsx";
 import { Field } from "./Field.tsx";
 import { ShortcutSettings } from "./ShortcutSettings.tsx";
@@ -58,7 +58,7 @@ function GameSettings({ state, profile }: { state: AppState; profile: Profile })
               <button aria-label="Previous" disabled={index <= 0} onClick={() => { run("previous"); }}>‹</button>
               <span>{`${String(index + 1)} / ${String(count)}`}</span>
               <button aria-label="Next" disabled={index >= count - 1} onClick={() => { run("next"); }}>›</button>
-              <DeleteCapture key={capture.id} capture={capture} />
+              <CaptureButtons key={capture.id} capture={capture} />
             </div>
           </>
         ) : <p className="quiet">No captures yet.</p>}

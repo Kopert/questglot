@@ -9,6 +9,7 @@ import { nextFactId, Queue, type Resize } from "../core/queue.ts";
 import { newProfile, newSecret, type Settings, type Store } from "../core/store.ts";
 import { isKey, readAddress } from "../endpoint/address.ts";
 import type { Connection } from "../endpoint/request.ts";
+import { perAction } from "../shared/actions.ts";
 import { checkAccelerator } from "../shared/accelerator.ts";
 import type { ActionReply, AppState, FolderChoice, KeyState, Problem, ShortcutState, System, TranslatorChoice } from "../shared/state.ts";
 import type { ModelList, TryResult } from "../shared/tested-models.ts";
@@ -187,16 +188,31 @@ export class Controller {
       case "capture": return this.#capture();
       case "previous": this.#navigation.previous(); break;
       case "next": this.#navigation.next(this.#queue.captures.length); break;
+      case "redo": return this.#redo();
       case "view": await this.changeSettings({ overlay: !this.settings.overlay }); break;
     }
     return { ok: true };
   }
 
+  /** What keeps the chosen translator from being used at all. */
+  #missingTranslator(): "no-endpoint" | "no-account" | null {
+    if (this.settings.translator === "endpoint") return this.#endpoint() ? null : "no-endpoint";
+    return this.settings.configDir.mode === "unset" ? "no-account" : null;
+  }
+
+  /** Translates the capture on screen again. */
+  async #redo(): Promise<ActionReply> {
+    const reason = this.#missingTranslator();
+    if (reason) return { ok: false, reason };
+    const capture = this.#queue.captures[this.#navigation.index];
+    if (capture) await this.#queue.redo(capture.id);
+    return { ok: true };
+  }
+
   async #capture(): Promise<ActionReply> {
     const { profile } = this.#queue;
-    if (this.settings.translator === "endpoint") {
-      if (!this.#endpoint()) return { ok: false, reason: "no-endpoint" };
-    } else if (this.settings.configDir.mode === "unset") return { ok: false, reason: "no-account" };
+    const missing = this.#missingTranslator();
+    if (missing) return { ok: false, reason: missing };
     if (!profile) return { ok: false, reason: "no-profile" };
     if (!this.#streaming) return { ok: false, reason: "no-window" };
     // The picture is taken now, but added after those of earlier key presses.
@@ -250,10 +266,6 @@ export class Controller {
       this.#resumeWhenConnected = true;
       void this.checkAccount();
     } else this.#queue.resume();
-  }
-
-  async retry(captureId: string): Promise<void> {
-    await this.#queue.retry(captureId);
   }
 
   async deleteCapture(captureId: string): Promise<void> {
@@ -367,7 +379,7 @@ export class Controller {
     const { shortcuts } = this.settings;
     const { states } = this.#o.shortcuts;
     const of = (action: Action): AppState["shortcuts"][Action] => ({ accelerator: shortcuts[action], ...states[action] });
-    return { capture: of("capture"), previous: of("previous"), next: of("next"), view: of("view") };
+    return perAction(of);
   }
 
   async setOnTop(on: boolean): Promise<void> {

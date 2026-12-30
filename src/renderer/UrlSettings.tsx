@@ -1,7 +1,7 @@
 import { useState } from "react";
+import { ACTIONS, type Action } from "../shared/actions.ts";
 import type { AppState } from "../shared/state.ts";
-import type { Action } from "../shared/types.ts";
-import { ACTIONS, ACTION_NAMES } from "./actions.ts";
+import { ACTION_NAMES } from "./actions.ts";
 import { bridge } from "./bridge.ts";
 import { Field } from "./Field.tsx";
 

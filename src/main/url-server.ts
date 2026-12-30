@@ -1,9 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { ACTIONS, type Action } from "../shared/actions.ts";
 import type { ActionReply } from "../shared/state.ts";
-import type { Action } from "../shared/types.ts";
-
-const ACTIONS: readonly Action[] = ["capture", "previous", "next", "view"];
 
 /** Compares without revealing through timing how much of a guess was right. */
 function same(a: string, b: string): boolean {

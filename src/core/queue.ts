@@ -105,7 +105,7 @@ export class Queue {
       const hash = createHash("sha256").update(png).digest("hex");
       const last = session.captures.at(-1);
       if (last?.hash === hash) {
-        if (last.state === "failed") await this.#retry(session, last.id);
+        if (last.state === "failed") await this.#redo(session, last.id);
         return last;
       }
       const now = this.#now();
@@ -128,8 +128,9 @@ export class Queue {
     await this.#adding;
   }
 
-  retry(captureId: string): Promise<void> {
-    return this.#retry(this.#current(), captureId);
+  /** Translates a capture again. Its old translation stays until there is a new one. */
+  redo(captureId: string): Promise<void> {
+    return this.#redo(this.#current(), captureId);
   }
 
   async remove(captureId: string): Promise<void> {
@@ -185,9 +186,9 @@ export class Queue {
     else this.#timer = setTimeout(() => { this.#waitUntil(time); }, Math.min(left, RECHECK_MS));
   }
 
-  async #retry(session: Session, captureId: string): Promise<void> {
+  async #redo(session: Session, captureId: string): Promise<void> {
     const capture = session.captures.find((c) => c.id === captureId);
-    if (capture?.state !== "failed") return;
+    if (capture?.state !== "failed" && capture?.state !== "done") return;
     await this.#save(session, { ...capture, state: "waiting", failure: null });
     void this.#work();
   }
@@ -234,7 +235,7 @@ export class Queue {
     } catch (error) {
       // Such as a full disk or a missing picture. The capture must leave the queue, or it would be tried forever.
       const failure: Failure = { kind: "process", message: error instanceof Error ? error.message : String(error) };
-      await this.#save(session, { ...capture, state: "failed", failure }).catch(() => undefined);
+      await this.#giveUp(session, capture, failure).catch(() => undefined);
     }
   }
 
@@ -252,8 +253,9 @@ export class Queue {
 
   async #finish(session: Session, capture: Capture, { result }: Extract<Outcome, { ok: true }>, lastLine: string | undefined): Promise<void> {
     if (!session.captures.some((c) => c.id === capture.id)) return;
-    if (result.previousCorrection !== null) await this.#correct(session, lastLine, result.previousCorrection);
-    await this.#save(session, { ...capture, state: "done", result, failure: null });
+    // A capture that already had a translation has had its say about the one before it.
+    if (result.previousCorrection !== null && capture.result === null) await this.#correct(session, lastLine, result.previousCorrection);
+    await this.#save(session, { ...capture, state: "done", result, failure: null, updated: false });
     const { profile } = session;
     const { facts, dropped } = applyFactChanges(profile.facts, result.factChanges, nextFactId(profile));
     if (result.factChanges.length > 0 || profile.condenseFacts !== dropped > 0) {
@@ -277,6 +279,10 @@ export class Queue {
       const resumesAt = failure.kind === "limit" && failure.resetsAt !== null ? Math.max(failure.resetsAt, this.#now() + RECHECK_MS) : null;
       if (!this.#paused) this.#pause(failure.kind, resumesAt, failure.message ?? null);
       await this.#save(session, { ...capture, state: "waiting" });
-    } else await this.#save(session, { ...capture, state: "failed", failure });
+    } else await this.#giveUp(session, capture, failure);
+  }
+
+  #giveUp(session: Session, capture: Capture, failure: Failure): Promise<void> {
+    return this.#save(session, { ...capture, state: capture.result ? "done" : "failed", failure });
   }
 }

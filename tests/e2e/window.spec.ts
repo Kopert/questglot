@@ -67,6 +67,22 @@ test("a failed capture shows why and can be tried again", async ({ app }) => {
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(text(page)).toContainText("My daughter…");
 });
+test("a good translation can be redone, and stays when that fails", async ({ app }) => {
+  const page = await open(app, "ok");
+  const redo = page.getByRole("button", { name: "Redo" });
+  await expect(text(page)).toContainText("My daughter…");
+  const before = (await app.claudeLog()).length;
+  await redo.click();
+  await expect.poll(async () => (await app.claudeLog()).length).toBeGreaterThan(before);
+  await expect(redo).toBeEnabled();
+  await app.claude("malformed");
+  await redo.click();
+  await expect(text(page)).toContainText("The new try failed. The answer could not be read.");
+  await expect(text(page)).toContainText("My daughter…");
+  await app.claude("ok");
+  await redo.click();
+  await expect(text(page)).not.toContainText("The new try failed");
+});
 test("a usage limit is explained, with a way to continue", async ({ app }) => {
   const page = await open(app, "limit");
   await expect(page.getByText(/Usage limit reached/)).toBeVisible();

@@ -1,4 +1,5 @@
-import type { Action } from "../shared/types.ts";
+import type { Action, PerAction } from "../shared/actions.ts";
+import { bridge } from "./bridge.ts";
 
-export const ACTIONS: readonly Action[] = ["capture", "previous", "next", "view"];
-export const ACTION_NAMES: Record<Action, string> = { capture: "Capture", previous: "Previous", next: "Next", view: "View" };
+export const ACTION_NAMES: PerAction<string> = { capture: "Capture", previous: "Previous", next: "Next", view: "View", redo: "Redo" };
+export const run = (action: Action): void => { void bridge.command({ type: "run", action }); };

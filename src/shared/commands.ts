@@ -1,16 +1,16 @@
 import { z } from "zod";
+import { ACTIONS } from "./actions.ts";
 
 const id = z.string().min(1);
 const side = z.int().min(0).max(9999);
 const name = z.string().trim().min(1).max(100);
 const text = z.string().max(5000);
-const action = z.enum(["capture", "previous", "next", "view"]);
+const action = z.enum(ACTIONS);
 
 /** Everything the window can ask of the app. Checked again on arrival. */
 export const command = z.discriminatedUnion("type", [
   z.object({ type: z.literal("run"), action }),
   z.object({ type: z.literal("resume") }),
-  z.object({ type: z.literal("retry"), id }),
   z.object({ type: z.literal("choose-folder"), choice: z.enum(["own", "default", "other"]) }),
   z.object({ type: z.literal("check-account") }),
   z.object({ type: z.literal("confirm-account") }),

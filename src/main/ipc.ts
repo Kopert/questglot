@@ -29,7 +29,6 @@ async function perform({ window, controller }: Pick<Connection, "window" | "cont
   switch (request.type) {
     case "run": await controller.run(request.action); break;
     case "resume": controller.resume(); break;
-    case "retry": await controller.retry(request.id); break;
     case "choose-folder": await chooseFolder(window, controller, request.choice); break;
     case "check-account": await controller.checkAccount(); break;
     case "confirm-account": await controller.confirmAccount(); break;

@@ -7,7 +7,7 @@ let ran: Action[];
 let accepts: boolean;
 let changes: number;
 let shortcuts: Shortcuts;
-const none = { capture: null, previous: null, next: null, view: null };
+const none = { capture: null, previous: null, next: null, view: null, redo: null };
 const press = (key: string): void => { pressed.get(key)?.(); };
 
 beforeEach(() => {
@@ -23,7 +23,7 @@ beforeEach(() => {
 
 test("every press counts, so the window can show that it arrived", () => {
   shortcuts.set("capture", "Control+2");
-  expect(shortcuts.states).toEqual({ capture: { state: "set", presses: 0 }, previous: { state: "unset", presses: 0 }, next: { state: "unset", presses: 0 }, view: { state: "unset", presses: 0 } });
+  expect(shortcuts.states).toEqual({ capture: { state: "set", presses: 0 }, previous: { state: "unset", presses: 0 }, next: { state: "unset", presses: 0 }, view: { state: "unset", presses: 0 }, redo: { state: "unset", presses: 0 } });
   const before = changes;
   press("Control+2");
   press("Control+2");

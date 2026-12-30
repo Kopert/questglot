@@ -5,7 +5,7 @@ import type { BusConnection, Signal, Target } from "./dbus.ts";
 import { toKde } from "./kde-keys.ts";
 import { KdeShortcuts } from "./kde-shortcuts.ts";
 
-const NONE = { capture: null, previous: null, next: null, view: null };
+const NONE = { capture: null, previous: null, next: null, view: null, redo: null };
 const APP = "io.github.kopert.questglot";
 const SESSION = "/session/1";
 const names = z.array(z.string());
@@ -90,10 +90,10 @@ const start = async (keys: Record<Action, string | null>): Promise<void> => {
 };
 beforeEach(() => { kde = new FakeKde(); pressed = []; found = []; asked = false; });
 
-test("the first start registers all four by name, with the keys used before, and asks once", async () => {
+test("the first start registers all five by name, with the keys used before, and asks once", async () => {
   await start({ ...NONE, capture: "Control+7" });
   expect(kde.windows).toBe(1);
-  expect([...kde.entries.keys()].toSorted()).toEqual(["capture", "next", "previous", "view"]);
+  expect([...kde.entries.keys()].toSorted()).toEqual(["capture", "next", "previous", "redo", "view"]);
   expect(kde.triggers).toEqual({ capture: "CTRL+7" });
   expect(shortcuts.states.capture).toEqual({ accelerator: "Control+7", state: "set", presses: 0 });
   expect(shortcuts.states.next).toEqual({ accelerator: null, state: "unset", presses: 0 });
@@ -103,18 +103,28 @@ test("the first start registers all four by name, with the keys used before, and
   expect(shortcuts.states.capture.presses).toBe(2);
 });
 test("later starts bind again, which KDE needs, without asking", async () => {
-  for (const id of ["capture", "previous", "next", "view"]) kde.entries.set(id, 0);
+  for (const id of ["capture", "previous", "next", "view", "redo"]) kde.entries.set(id, 0);
   kde.entries.set("next", 0x04000038);
   await start(NONE);
   expect(kde.calls).toContain("BindShortcuts");
   expect(kde.windows).toBe(0);
   expect(found.at(-1)).toEqual({ ...NONE, next: "Control+8" });
 });
+test("an update that brings a new shortcut asks once, and keeps the keys of the others", async () => {
+  for (const id of ["capture", "previous", "next", "view"]) kde.entries.set(id, 0);
+  kde.entries.set("next", 0x04000038);
+  asked = true;
+  await start(NONE);
+  expect(kde.windows).toBe(1);
+  expect(found.at(-1)).toEqual({ ...NONE, next: "Control+8" });
+  await start(NONE);
+  expect(kde.windows).toBe(1);
+});
 test("entries of older versions are removed, and only those", async () => {
   kde.entries.set("ABC-Ctrl+7", 0x04000037);
   kde.entries.set("view", 0x04000039);
   await start({ ...NONE, capture: "Control+7" });
-  expect([...kde.entries.keys()].toSorted()).toEqual(["capture", "next", "previous", "view"]);
+  expect([...kde.entries.keys()].toSorted()).toEqual(["capture", "next", "previous", "redo", "view"]);
   expect(kde.entries.get("view")).toBe(0x04000039);
 });
 test("keys are changed and cleared without asking again", async () => {

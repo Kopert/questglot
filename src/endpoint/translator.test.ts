@@ -62,6 +62,16 @@ describe("the answer", () => {
     endpoint.replies.push(reply);
     expect(await failure()).toEqual({ kind: "malformed" });
   });
+  const cut = (content: unknown, over: object = {}) => ({ body: { choices: [{ message: { content, ...over }, finish_reason: "length" }] } });
+  test.each([[cut("")], [cut(null)], [cut('{"kind":"menu","blocks":[{"source":"a')], [{ body: { choices: [{ message: { content: "", reasoning: "Let me see" }, finish_reason: "stop" }] } }],
+    [{ body: { choices: [{ message: { content: null, reasoning_content: "Let me see" } }] } }]])("%j says that there was no room left for the answer, and is not repeated by itself", async (reply) => {
+    endpoint.replies.push(reply);
+    expect(await failure()).toEqual({ kind: "unavailable", message: "The model stopped before its answer was complete, often after long thinking. Redo it, or choose another model." });
+  });
+  test("is used when it is complete, however it ended", async () => {
+    endpoint.replies.push(cut(text));
+    expect(await translator.translate(request)).toMatchObject({ ok: true });
+  });
 });
 
 describe("refusals", () => {

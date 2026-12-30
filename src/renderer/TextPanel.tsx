@@ -1,22 +1,24 @@
 import type { Capture } from "../shared/types.ts";
-import { bridge } from "./bridge.ts";
+import { run } from "./actions.ts";
 import { failureText } from "./messages.ts";
 
 function Content({ capture }: { capture: Capture }) {
-  if (capture.state === "waiting") return <p className="quiet">Waiting…</p>;
-  if (capture.state === "translating") return <p className="quiet">Translating…</p>;
-  if (capture.state === "failed" || !capture.result) {
+  if (!capture.result) {
+    if (capture.state === "waiting") return <p className="quiet">Waiting…</p>;
+    if (capture.state === "translating") return <p className="quiet">Translating…</p>;
     return (
       <div className="failure">
         <p>{failureText(capture.failure)}</p>
-        <button onClick={() => { void bridge.command({ type: "retry", id: capture.id }); }}>Retry</button>
+        <button onClick={() => { run("redo"); }}>Retry</button>
       </div>
     );
   }
   const { blocks, note } = capture.result;
   return (
     <>
-      {capture.updated ? <span className="badge" title="A later capture completed this sentence">updated</span> : null}
+      {capture.state === "done" ? null : <span className="badge" role="status">{capture.state === "waiting" ? "waiting for a new try" : "translating again…"}</span>}
+      {capture.failure ? <p className="note first">The new try failed. {failureText(capture.failure)} This is the translation from before.</p> : null}
+      {capture.updated && capture.state === "done" ? <span className="badge" title="A later capture completed this sentence">updated</span> : null}
       {blocks.length === 0 ? <p className="quiet">No text found</p> : null}
       {blocks.map((block, i) => (
         <div key={i} className="block">

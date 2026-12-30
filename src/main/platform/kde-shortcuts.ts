@@ -1,11 +1,11 @@
 import { z } from "zod";
+import { ACTIONS, perAction, type PerAction } from "../../shared/actions.ts";
 import { APP_ID, APP_NAME } from "../../shared/identity.ts";
 import type { ShortcutState } from "../../shared/state.ts";
 import type { Action } from "../../shared/types.ts";
 import type { BusConnection, Signal, Variant } from "./dbus.ts";
 import { fromKde, toKde, toTrigger } from "./kde-keys.ts";
 
-type PerAction<T> = Record<Action, T>;
 type Keys = PerAction<string | null>;
 interface Shortcut {
   accelerator: string | null;
@@ -24,9 +24,8 @@ export interface KdeShortcutOptions {
   retryMs?: number;
 }
 
-const ACTIONS = ["capture", "previous", "next", "view"] as const;
 /** What KDE's settings show. */
-const NAMES: PerAction<string> = { capture: "Capture", previous: "Previous capture", next: "Next capture", view: "Switch view" };
+const NAMES: PerAction<string> = { capture: "Capture", previous: "Previous capture", next: "Next capture", view: "Switch view", redo: "Translate again" };
 const PORTAL = { destination: "org.freedesktop.portal.Desktop", path: "/org/freedesktop/portal/desktop" };
 const GLOBAL_SHORTCUTS = "org.freedesktop.portal.GlobalShortcuts";
 const KEYS = { destination: "org.kde.kglobalaccel", path: "/kglobalaccel", interface: "org.kde.KGlobalAccel" };
@@ -45,7 +44,7 @@ const response = z.tuple([z.number(), options]);
 const option = (list: z.infer<typeof options>, name: string): unknown => list.find(([key]) => key === name)?.[1].value;
 
 /**
- * Four named shortcuts in KDE. Electron's own are not used there: it does not bind shortcuts again that KDE still lists, and KDE
+ * Named shortcuts in KDE. Electron's own are not used there: it does not bind shortcuts again that KDE still lists, and KDE
  * ignores those after a restart of the app.
  */
 export class KdeShortcuts {
@@ -62,12 +61,11 @@ export class KdeShortcuts {
   constructor(settings: KdeShortcutOptions) {
     this.#o = settings;
     const unset = (): Shortcut => ({ accelerator: null, state: "unset", presses: 0 });
-    this.#shortcuts = { capture: unset(), previous: unset(), next: unset(), view: unset() };
+    this.#shortcuts = perAction(unset);
   }
 
   get states(): PerAction<Shortcut> {
-    const { capture, previous, next, view } = this.#shortcuts;
-    return { capture: { ...capture }, previous: { ...previous }, next: { ...next }, view: { ...view } };
+    return perAction((action) => ({ ...this.#shortcuts[action] }));
   }
 
   /** `keys` are only a wish for the first time. After that, KDE's own list counts. */
@@ -153,7 +151,7 @@ export class KdeShortcuts {
     return bus;
   }
 
-  /** KDE shows its window only when one of the four is new to it. */
+  /** KDE shows its window only when one of them is new to it. */
   async #bind(bus: BusConnection): Promise<void> {
     this.#session = null;
     const [, created] = await this.#request(bus, "CreateSession", "a{sv}", (token) => [[token, ["session_handle_token", { type: "s", value: `questglot${String(this.#tokens)}` }]]]);
@@ -205,7 +203,7 @@ export class KdeShortcuts {
   /** Takes over what KDE uses. `described` has KDE's own words for the keys. */
   async #read(bus: BusConnection, described?: unknown): Promise<void> {
     const texts = new Map(listed.safeParse(described).data?.map(([id, details]) => [id, option(details, "trigger_description")]));
-    const keys: Keys = { capture: null, previous: null, next: null, view: null };
+    const keys: Keys = perAction(() => null);
     for (const action of ACTIONS) {
       const code = await this.#key(bus, action);
       const shortcut = this.#shortcuts[action];

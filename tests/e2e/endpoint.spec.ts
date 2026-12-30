@@ -99,9 +99,9 @@ test("switching to Claude and back keeps what was entered", async ({ app, endpoi
   await app.prepare({ translator: "endpoint", endpoint: { address: endpoint.address, model: "some/model" } });
   const page = await app.launch();
   await openSettings(page);
-  await settings(page).getByRole("radio", { name: "Claude Code" }).check();
+  await settings(page).getByRole("radio", { name: "Claude Code" }).click();
   await expect(settings(page).getByRole("combobox", { name: "Model" })).toBeVisible();
-  await settings(page).getByRole("radio", { name: "Endpoint" }).check();
+  await settings(page).getByRole("radio", { name: "Endpoint" }).click();
   await expect(settings(page).getByLabel("Address")).toHaveValue(endpoint.address);
   await enter(page, "Address", "ftp://nonsense");
   await expect(settings(page)).toContainText("This is not an address");

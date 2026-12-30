@@ -91,6 +91,8 @@ One vertical window, freely resizable. The capture takes the full width, so a wi
 ## Queue and history
 - Every capture is saved to disk before anything else happens. States: waiting, translating, done, failed.
 - One capture is translated at a time, in order, so each can use the lines before it.
+- **Redo** translates the capture on screen again, also when its translation was usable. The old one stays until a usable answer
+  replaces it. A redone capture does not correct the one before it.
 - A network or Claude error is retried once, then the capture is marked failed with a Retry button. Failed captures do
   not block later ones **(proposed)**.
 - At a usage limit the queue pauses, shows the reset time, and continues after it or when the user presses Resume.
@@ -170,9 +172,10 @@ so the user can test it. While the shortcut settings are in front, that is all a
 On Linux it refuses Ctrl+Alt+F1 to F12, which switch consoles, and explains that other F-keys do not work reliably
 on Wayland desktops other than KDE.
 
-On KDE the app creates its desktop entry before contacting the system. There it registers its four shortcuts itself, over
-D-Bus and by name (Capture, Previous capture, Next capture, Switch view), instead of through Electron: Electron does not bind
-shortcuts again that KDE still lists, and KDE ignores those after a restart of the app. KDE asks once for all four. KDE's own
+On KDE the app creates its desktop entry before contacting the system. There it registers its shortcuts itself, over
+D-Bus and by name (Capture, Previous capture, Next capture, Switch view, Translate again), instead of through Electron: Electron does not bind
+shortcuts again that KDE still lists, and KDE ignores those after a restart of the app. KDE asks once for all, and
+once more after an update that adds one. KDE's own
 list then counts, so a key changed in its settings is shown in the app too. Entries of older versions are removed.
 
 ### URLs

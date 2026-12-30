@@ -18,7 +18,7 @@ describe("settings", () => {
     const settings = await store.loadSettings();
     expect(settings).toMatchObject({
       configDir: { mode: "unset" }, confirmedAccount: null, claudePath: null, model: "haiku",
-      shortcuts: { capture: null, previous: null, next: null, view: null },
+      shortcuts: { capture: null, previous: null, next: null, view: null, redo: null },
       urls: { enabled: false, port: 4817 }, onTop: false, overlay: false, activeProfile: null });
     expect(settings.urls.secret.length).toBeGreaterThanOrEqual(32);
   });
@@ -147,6 +147,7 @@ test("profiles from before automatic cropping keep a crop that was set by hand",
 });
 test("settings of version 0.1.0 keep translating with Claude", async () => {
   const { translator: _translator, endpoint: _endpoint, ...old } = await store.loadSettings();
-  await writeFile(join(root, "settings.json"), JSON.stringify(old));
-  expect(await store.loadSettings()).toEqual({ ...old, translator: "claude", endpoint: { address: null, model: null } });
+  const shortcuts = { capture: "Control+7", previous: null, next: null, view: null };
+  await writeFile(join(root, "settings.json"), JSON.stringify({ ...old, shortcuts }));
+  expect(await store.loadSettings()).toEqual({ ...old, shortcuts: { ...shortcuts, redo: null }, translator: "claude", endpoint: { address: null, model: null } });
 });

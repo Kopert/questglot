@@ -1,4 +1,4 @@
-export type Action = "capture" | "previous" | "next" | "view";
+export type { Action } from "./actions.ts";
 export type Kind = "narration" | "dialogue" | "menu" | "title" | "other";
 export interface Box {
   x1: number;
@@ -43,7 +43,9 @@ export interface Capture {
   height: number;
   hash: string;
   state: "waiting" | "translating" | "done" | "failed";
+  /** Also the old one while the capture is translated again. */
   result: TranslationResult | null;
+  /** Beside a result when a new try failed. */
   failure: Failure | null;
   updated: boolean;
 }
