@@ -108,3 +108,13 @@ test.each(["..", "../x", "a/b", "a\\b", "", "a.b"])("the ID %j is rejected", asy
   await expect(store.saveCapture("p1", capture(id))).rejects.toThrow("Invalid ID");
   await expect(store.deleteProfile(id)).rejects.toThrow("Invalid ID");
 });
+
+test("nothing that is still being saved brings a deleted profile back", async () => {
+  await store.saveProfile(profile());
+  const adding = store.addCapture("p1", capture("1"), png);
+  await store.deleteProfile("p1");
+  await adding;
+  await store.saveCapture("p1", capture("1"));
+  await store.saveProfile(profile());
+  expect(await readdir(join(root, "profiles"))).toEqual([]);
+});

@@ -117,6 +117,8 @@ async function read<T>(file: string, schema: z.ZodType<T>): Promise<T | "missing
 /** Keeps settings, profiles and captures as plain files under one folder. */
 export class Store {
   readonly #root: string;
+  /** A translation that ends after its profile was deleted must not bring the folder back. */
+  readonly #deleted = new Set<string>();
   #lastWrite: Promise<unknown> = Promise.resolve();
 
   constructor(root: string) {
@@ -151,11 +153,13 @@ export class Store {
   }
 
   async saveProfile(profile: Profile): Promise<void> {
+    if (this.#deleted.has(profile.id)) return;
     await this.#write(join(this.#profile(profile.id), "profile.json"), JSON.stringify(profile, null, 2));
   }
 
   async deleteProfile(id: string): Promise<void> {
     const folder = this.#profile(id);
+    this.#deleted.add(id);
     await this.#inOrder(() => rm(folder, { recursive: true, force: true }));
   }
 
@@ -176,11 +180,13 @@ export class Store {
 
   /** The picture goes first, so an entry never points to a picture that is not there. */
   async addCapture(profileId: string, capture: Capture, png: Uint8Array): Promise<void> {
+    if (this.#deleted.has(profileId)) return;
     await this.#write(this.#capture(profileId, capture.id, "png"), png);
     await this.saveCapture(profileId, capture);
   }
 
   async saveCapture(profileId: string, capture: Capture): Promise<void> {
+    if (this.#deleted.has(profileId)) return;
     await this.#write(this.#capture(profileId, capture.id, "json"), JSON.stringify(capture));
   }
 

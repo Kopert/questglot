@@ -33,7 +33,8 @@ beforeEach(async () => {
   await store.saveProfile(profile());
   await queue.open(profile());
 });
-afterEach(async () => { vi.useRealTimers(); queue.pause("user"); await settled(); await rm(root, { recursive: true, force: true }); });
+// A translation may still be running. Deleting its profile first makes the store ignore what it saves.
+afterEach(async () => { vi.useRealTimers(); queue.pause("user"); for (const { id } of await store.listProfiles()) await store.deleteProfile(id); await rm(root, { recursive: true, force: true }); });
 
 describe("adding", () => {
   test("ten captures at once are all stored and translated in order, one at a time", async () => {
