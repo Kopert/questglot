@@ -15,5 +15,5 @@ export default defineConfig(({ mode }) => {
       lib: { entry: "src/preload/preload.ts", formats: ["cjs"], fileName: () => "preload.cjs" }, rollupOptions: { external } } };
   }
   return { root: "src/renderer", base: "./", plugins: [react()], build: { outDir: "../../build/renderer", emptyOutDir: true, license: { fileName: "licenses.md" } },
-    test: { root: ".", globalSetup: "tests/support/fake-claude.ts", include: ["src/**/*.test.ts"] } };
+    test: { root: ".", globalSetup: "tests/support/fake-claude.ts", include: ["src/**/*.test.ts", "tools/**/*.test.ts"] } };
 });

@@ -1,0 +1,33 @@
+{
+ "width": 1280,
+ "height": 960,
+ "context": {
+  "targetLanguage": "English",
+  "sourceLanguage": null,
+  "facts": [
+   {
+    "id": "f1",
+    "text": "Yuki is the village chief's daughter.",
+    "locked": false
+   }
+  ],
+  "recent": [
+   {
+    "source": "村長「この三日、誰もあの洞窟から戻っておらん。」",
+    "translation": "Village chief: No one has returned from that cave these past three days."
+   }
+  ],
+  "condenseFacts": false
+ },
+ "texts": [
+  {
+   "text": "娘のユキが北の洞窟へ薬草を採りに行ったきり、\nまだ帰ってこないのだ。あいつのことだから、\n無茶をしていなければよいのだが……",
+   "box": {
+    "x1": 90,
+    "y1": 739,
+    "x2": 881,
+    "y2": 883
+   }
+  }
+ ]
+}
