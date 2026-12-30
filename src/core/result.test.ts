@@ -1,0 +1,43 @@
+import { describe, expect, test } from "vitest";
+import { parseResult } from "./result.ts";
+
+const size = { width: 1440, height: 1080 };
+const answer = (over: Record<string, unknown> = {}): string => JSON.stringify({
+  kind: "menu", blocks: [{ source: "新遊戲開始", translation: "New Game", speaker: null, box: [1, 1, 9, 9] }],
+  previousCorrection: null, factChanges: [], note: null, ...over });
+const raw = (box: unknown): string => answer({ blocks: [{ source: "新遊戲開始", translation: "New Game", speaker: null, box }] });
+const boxOf = (text: string, sent = size) => parseResult(text, sent, size)?.blocks[0]?.box;
+
+describe("boxes", () => {
+  test("are clipped to the picture", () => { expect(boxOf(raw([-5, 10, 2000, 60]))).toEqual({ x1: 0, y1: 10, x2: 1440, y2: 60 }); });
+  test("are scaled back when the picture was resized", () => {
+    expect(boxOf(raw([10, 10, 20, 20]), { width: 720, height: 540 })).toEqual({ x1: 20, y1: 20, x2: 40, y2: 40 });
+  });
+  test.each([[[50, 50, 40, 60]], [[2000, 10, 2100, 60]], [[1, 2, 3]], ["left"], [null], [undefined]])("%j is unusable, but the text is kept", (box) => {
+    const block = parseResult(raw(box), size, size)?.blocks[0];
+    expect(block).toMatchObject({ translation: "New Game", box: null });
+  });
+});
+
+describe("the answer", () => {
+  test("may be wrapped in a code fence or a sentence", () => {
+    expect(parseResult(`\`\`\`json\n${answer()}\n\`\`\``, size, size)).not.toBeNull();
+    expect(parseResult(`Here it is: ${answer()}`, size, size)).not.toBeNull();
+  });
+  test.each(["Sorry, I can't", "", "{", "[]", "{}", answer({ blocks: "none" }), answer({ blocks: [{ source: "x" }] })])("%j is malformed", (text) => {
+    expect(parseResult(text, size, size)).toBeNull();
+  });
+  test("without any text is valid", () => { expect(parseResult(answer({ blocks: [] }), size, size)?.blocks).toEqual([]); });
+  test("tolerates missing extras and an unknown kind", () => {
+    expect(parseResult('{"kind":"poem","blocks":[{"source":"a","translation":"b"}]}', size, size)).toEqual({
+      kind: "other", blocks: [{ source: "a", translation: "b", speaker: null, box: null }], previousCorrection: null, factChanges: [], note: null });
+  });
+  test("keeps valid fact changes and skips broken ones", () => {
+    const factChanges = [{ op: "add", text: "A" }, { op: "replace", id: "1", text: "B" }, { op: "remove", id: "2" }, { op: "burn" }, { op: "remove" }];
+    expect(parseResult(answer({ factChanges }), size, size)?.factChanges).toEqual(factChanges.slice(0, 3));
+  });
+  test("treats blank optional text as absent", () => {
+    const text = answer({ note: " ", previousCorrection: "", blocks: [{ source: "a", translation: "b", speaker: "", box: null }] });
+    expect(parseResult(text, size, size)).toMatchObject({ note: null, previousCorrection: null, blocks: [{ speaker: null }] });
+  });
+});
