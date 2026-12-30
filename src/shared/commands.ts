@@ -18,7 +18,6 @@ export const command = z.discriminatedUnion("type", [
   z.object({ type: z.literal("set-on-top"), on: z.boolean() }),
   z.object({ type: z.literal("set-shortcut"), action, accelerator: z.string().max(60).nullable() }),
   z.object({ type: z.literal("try-shortcuts"), on: z.boolean() }),
-  z.object({ type: z.literal("remove-leftover-shortcuts") }),
   z.object({ type: z.literal("change-urls"), enabled: z.boolean().optional(), port: z.int().min(1024).max(65_535).optional(), newSecret: z.boolean().optional() }),
   z.object({ type: z.literal("create-profile"), name }),
   z.object({ type: z.literal("open-profile"), id }),

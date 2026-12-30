@@ -1,3 +1,5 @@
+import type { System } from "./state.ts";
+
 export type AcceleratorCheck =
   | { ok: true; warning: "function-key" | null }
   | { ok: false; reason: "console-switch" | "duplicate" | "invalid" };
@@ -15,20 +17,26 @@ const PUNCTUATION: Readonly<Record<string, string>> = {
 const KEYS = new Set([...Object.values(NAMED), ...Object.values(PUNCTUATION)]);
 const isFunctionKey = (key: string): boolean => /^F([1-9]|1\d|2[0-4])$/.test(key);
 
-function parse(accelerator: string): { modifiers: string[]; key: string } | null {
+/** KDE knows a key by the character it types, so there Ctrl+Shift+8 is "Ctrl+*". */
+export const goesByCharacter = ({ wayland, kde }: System): boolean => kde && wayland;
+const isSymbol = (key: string): boolean => /^[!-~]$/.test(key) && !/^[a-z]$/i.test(key);
+
+function parse(accelerator: string, byCharacter: boolean): { modifiers: string[]; key: string } | null {
   const parts = accelerator.split("+");
   const key = parts.pop() ?? "";
   const modifiers = MODIFIERS.filter((name) => parts.includes(name));
   if (modifiers.length !== parts.length) return null;
-  if (!/^([A-Z0-9]|num\d)$/.test(key) && !isFunctionKey(key) && !KEYS.has(key)) return null;
+  if (!/^([A-Z0-9]|num\d)$/.test(key) && !isFunctionKey(key) && !KEYS.has(key) && !(byCharacter && (key === "Plus" || isSymbol(key)))) return null;
   // Shift alone still types a character, so such a shortcut would take a key away from every other program.
   if (!isFunctionKey(key) && !modifiers.some((name) => name !== "Shift")) return null;
   return { modifiers, key };
 }
 
 /** Says whether a shortcut can be offered. Whether it works is only known once it was pressed. */
-export function checkAccelerator(accelerator: string, platform: NodeJS.Platform, wayland: boolean, others: readonly string[]): AcceleratorCheck {
-  const parsed = parse(accelerator);
+export function checkAccelerator(accelerator: string, system: System, others: readonly string[]): AcceleratorCheck {
+  const { platform, wayland, kde } = system;
+  const byCharacter = goesByCharacter(system);
+  const parsed = parse(accelerator, byCharacter);
   if (!parsed) return { ok: false, reason: "invalid" };
   const { modifiers, key } = parsed;
   const functionKey = isFunctionKey(key);
@@ -37,8 +45,8 @@ export function checkAccelerator(accelerator: string, platform: NodeJS.Platform,
     return { ok: false, reason: "console-switch" };
   }
   const name = [...modifiers, key].join("+");
-  if (others.some((other) => { const o = parse(other); return o && [...o.modifiers, o.key].join("+") === name; })) return { ok: false, reason: "duplicate" };
-  return { ok: true, warning: functionKey && wayland ? "function-key" : null };
+  if (others.some((other) => { const o = parse(other, byCharacter); return o && [...o.modifiers, o.key].join("+") === name; })) return { ok: false, reason: "duplicate" };
+  return { ok: true, warning: functionKey && wayland && !kde ? "function-key" : null };
 }
 
 /** Letters lie elsewhere on other keyboards, so the typed letter counts, then the layout, and the place of the key last. */
@@ -71,10 +79,11 @@ function keyName(code: string): string | null {
 
 /** The shortcut for a key press, or null while only modifiers or an unsupported key are down. */
 export function acceleratorFromKey(
-  event: { code: string; key: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }, layout?: ReadonlyMap<string, string>,
+  event: { code: string; key: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }, layout?: ReadonlyMap<string, string>, byCharacter = false,
 ): string | null {
-  const key = letter(event.code, event.key, layout) ?? punctuation(event.code, layout) ?? keyName(event.code);
+  const typed = byCharacter && !event.code.startsWith("Numpad") && isSymbol(event.key) ? event.key : null;
+  const key = (typed === "+" ? "Plus" : typed) ?? letter(event.code, event.key, layout) ?? punctuation(event.code, layout) ?? keyName(event.code);
   if (key === null) return null;
-  const down = { Control: event.ctrlKey, Alt: event.altKey, Shift: event.shiftKey, Super: event.metaKey };
+  const down = { Control: event.ctrlKey, Alt: event.altKey, Shift: event.shiftKey && typed === null, Super: event.metaKey };
   return [...MODIFIERS.filter((name) => down[name]), key].join("+");
 }

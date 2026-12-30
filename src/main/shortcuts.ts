@@ -6,8 +6,6 @@ export interface ShortcutOptions {
   unregister: (accelerator: string) => void;
   pressed: (action: Action) => void;
   onChange: () => void;
-  /** Removes entries the system kept for keys that are no longer used. */
-  cleanUp: () => Promise<void>;
 }
 type PerAction<T> = Record<Action, T>;
 interface Shortcut {
@@ -46,7 +44,6 @@ export class Shortcuts {
     if (old.accelerator === accelerator && old.state !== "refused") return;
     if (old.accelerator !== null) this.#o.unregister(old.accelerator);
     this.#register(action, accelerator);
-    if (old.accelerator !== null) void this.#o.cleanUp();
     this.#o.onChange();
   }
 

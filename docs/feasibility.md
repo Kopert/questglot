@@ -81,6 +81,15 @@ up to 9 in parallel. Output: source, English, pixel box, new facts, note. Median
 
 - Shortcut cleanup: calling `cleanUp` on the app's component in `org.kde.kglobalaccel` while the app was closed removed
   all three leftover entries (isolated session).
+- Electron's shortcuts stop working on KDE after every restart of the app. KDE turns them off when the app closes, and Electron
+  does not bind them again, because KDE still lists them. The app therefore registers four named shortcuts itself. Checked in
+  isolated Plasma 6.8 sessions with real key events:
+  - KDE asks once for all four, and not again after restarts. Cancelling is remembered.
+  - `setForeignShortcutKeys` of `org.kde.KGlobalAccel` changes a key without a window, but does not check whether another program
+    has it. The app asks `globalShortcutsByKey` first.
+  - KDE goes by the typed character: Ctrl+Shift+8 arrives only when registered as Ctrl+* (US layout).
+  - F-keys arrive correctly this way. Num pad digits need Num Lock.
+  - After a restart of either portal service, the app has to bind again.
 - Always on top: Electron's `alwaysOnTop` does nothing on Wayland, though `isAlwaysOnTop()` returns true. A one-line KWin
   script loaded over D-Bus (`org.kde.kwin.Scripting`) that sets `keepAbove` worked, both on and off (isolated session).
 

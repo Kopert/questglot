@@ -48,8 +48,9 @@ Crop**, because the desktop does not tell apps where they are.
 There are none until you set them under **Settings → Questglot → Shortcuts**. While you have them in
 view, pressing one only makes it light up, so you can test it.
 
-- **KDE Plasma on Wayland** shows its own window for each new shortcut. Accept it, or the shortcut will not work. If old keys
-  stay in KDE's list, use **Remove leftover shortcuts**.
+- **KDE Plasma on Wayland** asks once, at the first start, whether Questglot may have its four shortcuts. Accept it, with or
+  without keys. You can change the keys in Questglot or in KDE's System Settings.
+  Keys with Shift are shown as the character they type, such as `Ctrl+*`.
 - **Other Wayland desktops** may not support shortcuts for apps. Use URLs there.
 - On KDE the app adds itself to the application menu, because KDE accepts shortcuts only from apps listed there. To remove
   it, delete `io.github.kopert.questglot.desktop` from `~/.local/share/applications`.

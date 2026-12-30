@@ -17,6 +17,8 @@ const settingsSchema = z.object({
   claudePath: z.string().nullable(),
   model: z.string().min(1),
   shortcuts: z.object({ capture: shortcut, previous: shortcut, next: shortcut, view: shortcut }),
+  /** KDE's window for shortcuts was shown. */
+  shortcutsAsked: z.boolean().default(false),
   urls: z.object({ enabled: z.boolean(), port: z.int().min(1).max(65_535), secret: z.string().min(32) }),
   onTop: z.boolean(),
   overlay: z.boolean(),
@@ -81,6 +83,7 @@ const freshSettings = (): Settings => ({
   claudePath: null,
   model: "haiku",
   shortcuts: { capture: null, previous: null, next: null, view: null },
+  shortcutsAsked: false,
   urls: { enabled: false, port: 4817, secret: newSecret() },
   onTop: false,
   overlay: false,

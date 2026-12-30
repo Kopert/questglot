@@ -24,10 +24,13 @@ describe("checkAccelerator", () => {
     ["Control+Nonsense", "win32", false, { ok: false, reason: "invalid" }],
     ["", "win32", false, { ok: false, reason: "invalid" }],
   ] as const)("%s on %s, Wayland %s", (accelerator, platform, wayland, expected) => {
-    expect(checkAccelerator(accelerator, platform, wayland, [])).toEqual(expected);
+    expect(checkAccelerator(accelerator, { platform, wayland, kde: false }, [])).toEqual(expected);
+  });
+  test("function keys are fine on KDE, where the app names its shortcuts itself", () => {
+    expect(checkAccelerator("Control+F9", { platform: "linux", wayland: true, kde: true }, [])).toEqual({ ok: true, warning: null });
   });
   test("a key used for another action is refused, in whatever order it is written", () => {
-    expect(checkAccelerator("Control+Alt+8", "win32", false, ["Alt+Control+8"])).toEqual({ ok: false, reason: "duplicate" });
+    expect(checkAccelerator("Control+Alt+8", { platform: "win32", wayland: false, kde: false }, ["Alt+Control+8"])).toEqual({ ok: false, reason: "duplicate" });
   });
 });
 test("keys are read by their place on the keyboard, not the character they type", () => {
@@ -63,4 +66,23 @@ test("letters follow the keyboard layout", () => {
   expect(press("KeyM", ",", new Map([["KeyM", ","]]))).toBeNull();
   expect(press("KeyZ", "я", new Map([["KeyZ", "я"]]))).toBe("Control+Alt+Z");
   expect(press("Digit8", "_")).toBe("Control+Alt+8");
+});
+describe("KDE goes by the typed character", () => {
+  const kde = { platform: "linux", wayland: true, kde: true } as const;
+  const press = (code: string, typed: string, shiftKey: boolean) =>
+    acceleratorFromKey({ code, key: typed, ctrlKey: true, altKey: false, shiftKey, metaKey: false }, undefined, true);
+  test.each([
+    ["Digit8", "*", true, "Control+*"], ["Equal", "+", true, "Control+Plus"], ["Semicolon", ":", true, "Control+:"], ["Digit8", "8", false, "Control+8"],
+    // A French keyboard has the digits behind Shift.
+    ["Digit8", "_", false, "Control+_"], ["Digit8", "8", true, "Control+8"],
+    // These keep Shift.
+    ["KeyA", "A", true, "Control+Shift+A"], ["F9", "F9", true, "Control+Shift+F9"], ["Space", " ", true, "Control+Shift+Space"], ["Numpad5", "5", false, "Control+num5"],
+  ] as const)("%s typing %s, Shift %s", (code, typed, shift, expected) => {
+    expect(press(code, typed, shift)).toBe(expected);
+    expect(checkAccelerator(expected, kde, [])).toEqual({ ok: true, warning: null });
+  });
+  test("other systems do not know these names", () => {
+    expect(checkAccelerator("Control+*", { platform: "win32", wayland: false, kde: false }, [])).toEqual({ ok: false, reason: "invalid" });
+    expect(checkAccelerator("Control+*", { platform: "linux", wayland: false, kde: true }, [])).toEqual({ ok: false, reason: "invalid" });
+  });
 });

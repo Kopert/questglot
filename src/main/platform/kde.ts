@@ -58,8 +58,3 @@ export async function keepAbove(pid: number, title: string, on: boolean): Promis
     await rm(folder, { recursive: true, force: true });
   }
 }
-
-/** Removes shortcuts that KDE remembers for this app but that are not in use now. */
-export async function removeLeftoverShortcuts(): Promise<void> {
-  await call("org.kde.kglobalaccel", `/component/${APP_ID.replace(/\W/g, "_")}`, "org.kde.kglobalaccel.Component.cleanUp");
-}

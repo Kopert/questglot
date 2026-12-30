@@ -13,8 +13,6 @@ interface Connection {
   controller: Controller;
   capture: WindowCapture;
   store: Store;
-  /** Removes shortcuts that the system kept although they are not used any more. */
-  cleanUp: () => Promise<void>;
 }
 
 const INSTALL_PAGE = "https://claude.com/claude-code";
@@ -27,7 +25,7 @@ async function chooseFolder(window: BrowserWindow, controller: Controller, choic
   if (!canceled && path) await controller.chooseFolder({ mode: "folder", path });
 }
 
-async function perform({ window, controller, cleanUp }: Pick<Connection, "window" | "controller" | "cleanUp">, request: Command): Promise<void> {
+async function perform({ window, controller }: Pick<Connection, "window" | "controller">, request: Command): Promise<void> {
   switch (request.type) {
     case "run": await controller.run(request.action); break;
     case "resume": controller.resume(); break;
@@ -39,7 +37,6 @@ async function perform({ window, controller, cleanUp }: Pick<Connection, "window
     case "set-on-top": await controller.setOnTop(request.on); break;
     case "set-shortcut": await controller.setShortcut(request.action, request.accelerator); break;
     case "try-shortcuts": controller.setTryingShortcuts(request.on); break;
-    case "remove-leftover-shortcuts": await cleanUp(); break;
     case "change-urls": await controller.changeUrls({
       ...(request.enabled === undefined ? {} : { enabled: request.enabled }), ...(request.port === undefined ? {} : { port: request.port }),
       ...(request.newSecret ? { secret: "new" as const } : {}) }); break;
@@ -59,14 +56,14 @@ async function perform({ window, controller, cleanUp }: Pick<Connection, "window
 }
 
 /** Connects the window to the app. Whatever arrives from the page is checked first. */
-export function connectWindow({ window, controller, capture, store, cleanUp }: Connection): void {
+export function connectWindow({ window, controller, capture, store }: Connection): void {
   const handle = (channel: string, answer: (...args: unknown[]) => unknown): void => {
     ipcMain.handle(channel, (event, ...args: unknown[]) => {
       if (event.sender !== window.webContents) throw new Error("Unknown sender");
       return answer(...args);
     });
   };
-  handle("command", (request) => perform({ window, controller, cleanUp }, command.parse(request)));
+  handle("command", (request) => perform({ window, controller }, command.parse(request)));
   handle("login", () => controller.login());
   handle("state", () => controller.state);
   handle("image", (id) => {

@@ -24,7 +24,7 @@ export interface ControllerOptions {
   now: () => number;
   system: System;
   shortcuts: {
-    readonly states: Readonly<Record<Action, { state: ShortcutState; presses: number }>>;
+    readonly states: Readonly<Record<Action, { accelerator?: string | null; state: ShortcutState; presses: number }>>;
     load: (keys: Settings["shortcuts"]) => void;
     set: (action: Action, accelerator: string | null) => void;
   };
@@ -318,7 +318,7 @@ export class Controller {
   async setShortcut(action: Action, accelerator: string | null): Promise<void> {
     if (accelerator !== null) {
       const others = Object.entries(this.settings.shortcuts).flatMap(([name, key]) => (name === action || key === null ? [] : [key]));
-      if (!checkAccelerator(accelerator, this.#o.system.platform, this.#o.system.wayland, others).ok) return;
+      if (!checkAccelerator(accelerator, this.#o.system, others).ok) return;
     }
     this.#o.shortcuts.set(action, accelerator);
     await this.changeSettings({ shortcuts: { ...this.settings.shortcuts, [action]: accelerator } });
@@ -331,6 +331,13 @@ export class Controller {
   /** With the shortcut settings in front the user is trying shortcuts out, which should not send captures to Claude. */
   async shortcutPressed(action: Action, windowHasFocus: boolean): Promise<void> {
     if (!(this.#tryingShortcuts && windowHasFocus)) await this.run(action);
+  }
+
+  /** The system can have other keys than the ones saved here, such as after a change in its own settings. */
+  async shortcutKeysFound(keys: Settings["shortcuts"]): Promise<void> {
+    const { shortcuts } = this.settings;
+    if (keys.capture === shortcuts.capture && keys.previous === shortcuts.previous && keys.next === shortcuts.next && keys.view === shortcuts.view) return;
+    await this.changeSettings({ shortcuts: keys });
   }
 
   shortcutsChanged(): void {

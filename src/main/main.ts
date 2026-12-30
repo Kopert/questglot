@@ -5,13 +5,16 @@ import { findClaude, readAccount } from "../claude/account.ts";
 import { ClaudeTranslator } from "../claude/translator.ts";
 import { Store } from "../core/store.ts";
 import { APP_ID, APP_NAME, DESKTOP_ENTRY } from "../shared/identity.ts";
+import type { Action } from "../shared/types.ts";
 import { WindowCapture } from "./capture.ts";
 import { Controller } from "./controller.ts";
 import { dataFolder } from "./data-folder.ts";
 import { connectWindow } from "./ipc.ts";
 import { openLogin } from "./login.ts";
 import { detectDesktop } from "./platform/desktop.ts";
-import { removeLeftoverShortcuts, writeDesktopEntry } from "./platform/kde.ts";
+import { Bus } from "./platform/dbus.ts";
+import { writeDesktopEntry } from "./platform/kde.ts";
+import { KdeShortcuts } from "./platform/kde-shortcuts.ts";
 import { canStayOnTop, setOnTop } from "./platform/on-top.ts";
 import { measureFrame } from "./platform/window-frame.ts";
 import { Shortcuts } from "./shortcuts.ts";
@@ -62,15 +65,18 @@ async function start(): Promise<void> {
   const store = new Store(data);
   const workDir = join(data, "empty");
   mkdirSync(workDir, { recursive: true });
-  const cleanUp = async (): Promise<void> => {
-    if (desktop.kde && desktop.wayland) await removeLeftoverShortcuts().catch(() => undefined);
-  };
-  const shortcuts = new Shortcuts({
+  const pressed = (action: Action): void => { void controller.shortcutPressed(action, window.isFocused()); };
+  const onChange = (): void => { controller.shortcutsChanged(); };
+  const kdeShortcuts = desktop.kde && desktop.wayland ? new KdeShortcuts({
+    connect: () => Bus.connect(process.env), pressed, onChange,
+    onKeys: (keys) => { void controller.shortcutKeysFound(keys); },
+    wasAsked: () => controller.settings.shortcutsAsked,
+    onAsked: () => { if (!controller.settings.shortcutsAsked) void controller.changeSettings({ shortcutsAsked: true }); },
+  }) : null;
+  const shortcuts = kdeShortcuts ?? new Shortcuts({
     register: (accelerator, listener) => globalShortcut.register(accelerator, listener),
     unregister: (accelerator) => { globalShortcut.unregister(accelerator); },
-    pressed: (action) => { void controller.shortcutPressed(action, window.isFocused()); },
-    onChange: () => { controller.shortcutsChanged(); },
-    cleanUp,
+    pressed, onChange,
   });
   const controller: Controller = new Controller({
     shortcuts, system: { platform: process.platform, ...desktop },
@@ -86,7 +92,7 @@ async function start(): Promise<void> {
     makeTranslator: (options) => new ClaudeTranslator({ ...options, workDir, baseEnv: process.env, log: (text) => { console.error(text); } }),
   });
   await controller.load();
-  connectWindow({ window, controller, capture, store, cleanUp });
+  connectWindow({ window, controller, capture, store });
   window.on("focus", () => { void controller.checkAccountAfterFocus(); });
 
   let quitting: "no" | "stopping" | "ready" = "no";
@@ -95,7 +101,8 @@ async function start(): Promise<void> {
     event.preventDefault();
     if (quitting === "stopping") return;
     quitting = "stopping";
-    globalShortcut.unregisterAll();
+    if (kdeShortcuts) kdeShortcuts.close();
+    else globalShortcut.unregisterAll();
     void controller.stop().finally(() => { quitting = "ready"; app.quit(); });
   });
 

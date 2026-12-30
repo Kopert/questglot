@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { acceleratorFromKey, checkAccelerator } from "../shared/accelerator.ts";
+import { acceleratorFromKey, checkAccelerator, goesByCharacter } from "../shared/accelerator.ts";
 import type { AppState } from "../shared/state.ts";
 import type { Action } from "../shared/types.ts";
 import { ACTIONS, ACTION_NAMES } from "./actions.ts";
@@ -20,7 +20,7 @@ declare global {
 const readable = (accelerator: string): string => accelerator.replace("Control", "Ctrl").replace("Return", "Enter");
 
 /** Waits for a key press while `active`, and reports it as a shortcut. Null means that the key cannot be used. */
-function useKeyPress(active: boolean, onPress: (accelerator: string | null) => void, onCancel: () => void): void {
+function useKeyPress(active: boolean, byCharacter: boolean, onPress: (accelerator: string | null) => void, onCancel: () => void): void {
   useEffect(() => {
     if (!active) return undefined;
     let layout: ReadonlyMap<string, string> | undefined;
@@ -29,7 +29,7 @@ function useKeyPress(active: boolean, onPress: (accelerator: string | null) => v
       event.preventDefault();
       event.stopPropagation();
       if (event.code === "Escape") onCancel();
-      else if (!MODIFIER_KEYS.includes(event.key)) onPress(acceleratorFromKey(event, layout));
+      else if (!MODIFIER_KEYS.includes(event.key)) onPress(acceleratorFromKey(event, layout, byCharacter));
     };
     window.addEventListener("keydown", listen, true);
     window.addEventListener("blur", onCancel);
@@ -37,7 +37,7 @@ function useKeyPress(active: boolean, onPress: (accelerator: string | null) => v
       window.removeEventListener("keydown", listen, true);
       window.removeEventListener("blur", onCancel);
     };
-  }, [active, onPress, onCancel]);
+  }, [active, byCharacter, onPress, onCancel]);
 }
 
 function Row({ action, state, recording, message, onToggle, onClear }: {
@@ -47,6 +47,7 @@ function Row({ action, state, recording, message, onToggle, onClear }: {
   // Only presses made while this page is open light it up.
   const [before, setBefore] = useState(presses);
   if (presses < before) setBefore(presses);
+  const warning = message ?? (works === "refused" ? "Another program uses this shortcut." : works === "denied" ? "The desktop has not allowed shortcuts yet. Set this one again to be asked." : null);
   return (
     <fieldset className="shortcut">
       <legend>{ACTION_NAMES[action]}</legend>
@@ -54,7 +55,7 @@ function Row({ action, state, recording, message, onToggle, onClear }: {
       {accelerator ? <kbd>{readable(accelerator)}</kbd> : <span className="quiet">Not set</span>}
       <button className={recording ? "primary" : ""} title={recording ? "Click again or press Esc to cancel" : ""} onClick={onToggle}>{recording ? "Press the keys…" : "Set"}</button>
       {accelerator && !recording ? <button onClick={onClear}>Clear</button> : null}
-      {message ?? (works === "refused" ? "Another program uses this shortcut." : null) ? <p className="warning">{message ?? "Another program uses this shortcut."}</p> : null}
+      {warning === null ? null : <p className="warning">{warning}</p>}
     </fieldset>
   );
 }
@@ -71,14 +72,14 @@ export function ShortcutSettings({ state }: { state: AppState }) {
     setRecording(null);
     if (arrived !== recording.action) refuse(recording.action, "duplicate");
   }
-  useKeyPress(recording !== null, (pressed) => {
+  useKeyPress(recording !== null, goesByCharacter(system), (pressed) => {
     if (!recording) return;
     const { action } = recording;
     setRecording(null);
     if (pressed === null) { refuse(action, "key"); return; }
     if (pressed === shortcuts[action].accelerator && shortcuts[action].state === "set") return;
     const others = ACTIONS.flatMap((other) => (other === action ? [] : (shortcuts[other].accelerator ?? [])));
-    const check = checkAccelerator(pressed, system.platform, system.wayland, others);
+    const check = checkAccelerator(pressed, system, others);
     if (!check.ok) { refuse(action, check.reason); return; }
     if (check.warning) setMessage({ action, text: "F-keys are often mixed up on this desktop. Another key is safer." });
     void bridge.command({ type: "set-shortcut", action, accelerator: pressed });
@@ -95,19 +96,18 @@ export function ShortcutSettings({ state }: { state: AppState }) {
     const presses = { capture: shortcuts.capture.presses, previous: shortcuts.previous.presses, next: shortcuts.next.presses, view: shortcuts.view.presses };
     setRecording(recording?.action === action ? null : { action, presses });
   };
-  const kde = system.kde && system.wayland;
+  const kde = goesByCharacter(system);
   return (
     <section>
       <h3>Shortcuts</h3>
       <p className="quiet">
         They work while the game has the focus. Press one here to test it: it lights up and does nothing else.
-        {kde ? " KDE asks once for each change: accept its window." : ""}
+        {kde ? " KDE asks once, for all four together. You can also change them in KDE's System Settings." : ""}
       </p>
       {ACTIONS.map((action) => (
         <Row key={action} action={action} state={state} recording={recording?.action === action} message={message?.action === action ? message.text : null}
           onToggle={() => { toggle(action); }} onClear={() => { setMessage(null); void bridge.command({ type: "set-shortcut", action, accelerator: null }); }} />
       ))}
-      {kde ? <button onClick={() => { void bridge.command({ type: "remove-leftover-shortcuts" }); }}>Remove leftover shortcuts</button> : null}
     </section>
   );
 }

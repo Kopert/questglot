@@ -413,6 +413,15 @@ describe("shortcuts and always on top", () => {
     await controller.shortcutPressed("capture", true);
     expect(controller.state.count).toBe(2);
   });
+  test("keys changed in the system's settings are saved", async () => {
+    await controller.setShortcut("capture", "Control+Alt+8");
+    const save = vi.spyOn(store, "saveSettings");
+    const same = { ...controller.settings.shortcuts };
+    await controller.shortcutKeysFound(same);
+    expect(save).not.toHaveBeenCalled();
+    await controller.shortcutKeysFound({ ...same, capture: null, next: "Control+9" });
+    expect((await store.loadSettings()).shortcuts).toEqual({ capture: null, previous: null, next: "Control+9", view: null });
+  });
   test("unusable shortcuts are not registered", async () => {
     await controller.setShortcut("capture", "Control+Alt+8");
     shortcuts.set.mockClear();

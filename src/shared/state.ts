@@ -13,8 +13,8 @@ export interface System {
   kde: boolean;
 }
 
-/** `refused` when the system says that another program has it. */
-export type ShortcutState = "unset" | "set" | "refused";
+/** `refused` when the system says that another program has it, `denied` when it gives this app no shortcuts at all. */
+export type ShortcutState = "unset" | "set" | "refused" | "denied";
 
 /** Everything the window shows. `capture` is the one on screen, `index` its place among `count`. */
 export interface AppState {

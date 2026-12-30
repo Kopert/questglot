@@ -164,10 +164,13 @@ app shows the last known figures with the time they arrived, and "unknown" until
 ### Shortcuts
 Four, all optional, no defaults. The system's word that a shortcut works is not trusted: each press lights it up in the settings,
 so the user can test it. While the shortcut settings are in front, that is all a press does.
-On Linux it refuses Ctrl+Alt+F1 to F12, which switch consoles, and explains that other F-keys do not work reliably there.
+On Linux it refuses Ctrl+Alt+F1 to F12, which switch consoles, and explains that other F-keys do not work reliably
+on Wayland desktops other than KDE.
 
-On KDE the app creates its desktop entry before contacting the system, tells the user to accept KDE's window, and offers
-"Remove leftover shortcuts".
+On KDE the app creates its desktop entry before contacting the system. There it registers its four shortcuts itself, over
+D-Bus and by name (Capture, Previous capture, Next capture, Switch view), instead of through Electron: Electron does not bind
+shortcuts again that KDE still lists, and KDE ignores those after a restart of the app. KDE asks once for all four. KDE's own
+list then counts, so a key changed in its settings is shown in the app too. Entries of older versions are removed.
 
 ### URLs
 Off by default. When on, the app listens on `127.0.0.1` only:
