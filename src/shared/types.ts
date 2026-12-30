@@ -70,3 +70,8 @@ export interface Usage {
   week: UsageWindow | null;
   receivedAt: number;
 }
+export type AccountStatus =
+  | { state: "ready"; email: string | null; plan: string | null }
+  | { state: "loggedOut" }
+  | { state: "noClaude" }
+  | { state: "unknown" };

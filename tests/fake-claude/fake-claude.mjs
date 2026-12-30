@@ -21,6 +21,8 @@ const usage = (status, five, week) => {
 note({ args, cwd: process.cwd(), env: Object.keys(process.env), configDir: process.env.CLAUDE_CONFIG_DIR ?? null });
 
 if (args[0] === "auth") {
+  if (mode() === "status-text") { console.log("Logged in, probably"); process.exit(0); }
+  if (mode() === "status-bare") { send({ loggedIn: true }); process.exit(0); }
   const loggedOut = mode() === "auth";
   send(loggedOut ? { loggedIn: false } : { loggedIn: true, authMethod: "claude.ai", email: "name@example.com", subscriptionType: "pro" });
   process.exitCode = loggedOut ? 1 : 0;
