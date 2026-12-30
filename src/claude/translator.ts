@@ -1,27 +1,13 @@
 import { z } from "zod";
-import type { ContextPayload } from "../core/context.ts";
-import type { Size } from "../core/image-size.ts";
+import { buildSystemPrompt } from "../core/prompt.ts";
 import { parseResult } from "../core/result.ts";
+import type { Outcome, TranslationRequest, Translator } from "../core/translator.ts";
 import { LIMITS } from "../shared/limits.ts";
-import type { Failure, TranslationResult, Usage } from "../shared/types.ts";
+import type { Failure, Usage } from "../shared/types.ts";
 import { claudeArguments, claudeEnvironment } from "./environment.ts";
 import { ClaudeProcess, type Reply } from "./process.ts";
-import { buildSystemPrompt } from "./prompt.ts";
 import { usageFromEvent, usageFromText } from "./usage.ts";
 
-/** `width` and `height` describe the picture being sent, `original` the capture it was made from. */
-export interface TranslationRequest extends Size {
-  png: Uint8Array;
-  original: Size;
-  context: ContextPayload;
-}
-export type Outcome = { ok: true; result: TranslationResult } | { ok: false; failure: Failure };
-export interface Translator {
-  translate(request: TranslationRequest): Promise<Outcome>;
-  onUsage(listener: (usage: Usage) => void): void;
-  refreshUsage(): Promise<Usage | null>;
-  stop(): Promise<void>;
-}
 export interface ClaudeOptions {
   claudePath: string;
   configDir: string | null;
@@ -106,7 +92,7 @@ export class ClaudeTranslator implements Translator {
     if (!this.#process || this.#process.ended) {
       const { claudePath, configDir, model, workDir, baseEnv } = this.#options;
       this.#process = new ClaudeProcess({
-        claudePath, args: claudeArguments(model, buildSystemPrompt()), cwd: workDir,
+        claudePath, args: claudeArguments(model, buildSystemPrompt("pixels")), cwd: workDir,
         env: claudeEnvironment(baseEnv, configDir), onMessage: (message) => { this.#observe(message); },
       });
     }

@@ -34,21 +34,35 @@ function placeBox(box: readonly [number, number, number, number] | null, sent: S
 }
 
 function readJson(raw: string): unknown {
+  // Some servers put the thoughts of the model before its answer.
+  const text = raw.slice(raw.lastIndexOf("</think>") + 1);
   try {
-    return JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+    return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
   } catch {
     return null;
   }
 }
 
+type RawBox = readonly [number, number, number, number];
+
 /** Checks Claude's answer. `sent` is the size of the picture Claude saw, `original` the size of the capture. */
 export function parseResult(raw: string, sent: Size, original: Size): TranslationResult | null {
+  return parse(raw, (box) => placeBox(box, sent, original));
+}
+
+/** Checks an answer with boxes from 0 to 1000. Larger numbers mean that the model used some other scale. */
+export function parseRelativeResult(raw: string, original: Size): TranslationResult | null {
+  const scale = { width: 1000, height: 1000 };
+  return parse(raw, (box) => (box?.every((value) => value >= 0 && value <= 1000) ? placeBox(box, scale, original) : null));
+}
+
+function parse(raw: string, place: (box: RawBox | null) => Box | null): TranslationResult | null {
   const parsed = answer.safeParse(readJson(raw));
   if (!parsed.success) return null;
   const { blocks, factChanges, ...rest } = parsed.data;
   return {
     ...rest,
-    blocks: blocks.map((block) => ({ ...block, box: placeBox(block.box, sent, original) })),
+    blocks: blocks.map((block) => ({ ...block, box: place(block.box) })),
     factChanges: factChanges.flatMap((change): FactChange[] => {
       const checked = factChange.safeParse(change);
       return checked.success ? [checked.data] : [];

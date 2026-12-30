@@ -7,7 +7,8 @@ import { fakeClaude as fake } from "../../tests/support/fake-claude.ts";
 import { profile } from "../../tests/support/samples.ts";
 import { buildContext } from "../core/context.ts";
 import type { Usage } from "../shared/types.ts";
-import { ClaudeTranslator, type TranslationRequest } from "./translator.ts";
+import type { TranslationRequest } from "../core/translator.ts";
+import { ClaudeTranslator } from "./translator.ts";
 
 const png = new Uint8Array([1, 2, 3]);
 const request: TranslationRequest = { png, width: 720, height: 540, original: { width: 1440, height: 1080 }, context: buildContext(profile(), []) };

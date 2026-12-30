@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
-import type { Translator } from "../claude/translator.ts";
+import type { Translator } from "../core/translator.ts";
 import { withUserFact } from "../core/facts.ts";
 import { Navigation } from "../core/navigation.ts";
 import { nextFactId, Queue, type Resize } from "../core/queue.ts";

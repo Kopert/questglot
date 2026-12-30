@@ -71,6 +71,7 @@ const captureSchema: z.ZodType<Capture> = z.object({
     z.object({ kind: z.literal("malformed") }),
     z.object({ kind: z.literal("timeout") }),
     z.object({ kind: z.literal("process"), message: z.string() }),
+    z.object({ kind: z.literal("unavailable"), message: z.string() }),
   ]).nullable(),
   updated: z.boolean(),
 });

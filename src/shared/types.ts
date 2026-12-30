@@ -29,11 +29,13 @@ export interface TranslationResult {
   note: string | null;
 }
 export type Failure =
-  | { kind: "limit"; resetsAt: number | null }
-  | { kind: "auth" }
+  | { kind: "limit"; resetsAt: number | null; message?: string }
+  | { kind: "auth"; message?: string }
   | { kind: "malformed" }
   | { kind: "timeout" }
-  | { kind: "process"; message: string };
+  | { kind: "process"; message: string }
+  /** Trying the same again would not help, such as for a model that does not exist. */
+  | { kind: "unavailable"; message: string };
 export interface Capture {
   id: string;
   takenAt: number;

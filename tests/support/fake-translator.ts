@@ -1,4 +1,4 @@
-import type { Outcome, TranslationRequest, Translator } from "../../src/claude/translator.ts";
+import type { Outcome, TranslationRequest, Translator } from "../../src/core/translator.ts";
 import type { Usage } from "../../src/shared/types.ts";
 import { said } from "./samples.ts";
 

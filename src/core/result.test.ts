@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseResult } from "./result.ts";
+import { parseRelativeResult, parseResult } from "./result.ts";
 
 const size = { width: 1440, height: 1080 };
 const answer = (over: Record<string, unknown> = {}): string => JSON.stringify({
@@ -19,7 +19,20 @@ describe("boxes", () => {
   });
 });
 
+describe("boxes from 0 to 1000", () => {
+  const relative = (box: unknown) => parseRelativeResult(raw(box), { width: 1280, height: 960 })?.blocks[0];
+  test("are placed on the picture", () => { expect(relative([500, 250, 1000, 500])?.box).toEqual({ x1: 640, y1: 240, x2: 1280, y2: 480 }); });
+  test.each([[[500, 250, 1001, 500]], [[-1, 250, 900, 500]], [[1100, 700, 1200, 740]]])("%j is in another scale, so only the text is kept", (box) => {
+    expect(relative(box)).toMatchObject({ translation: "New Game", box: null });
+  });
+});
+
 describe("the answer", () => {
+  test("may follow the thoughts of the model", () => {
+    const text = `<think>Maybe {"blocks": 1}?</think>\n${answer()}`;
+    expect(parseResult(text, size, size)?.blocks).toHaveLength(1);
+    expect(parseRelativeResult(text, size)?.blocks).toHaveLength(1);
+  });
   test("may be wrapped in a code fence or a sentence", () => {
     expect(parseResult(`\`\`\`json\n${answer()}\n\`\`\``, size, size)).not.toBeNull();
     expect(parseResult(`Here it is: ${answer()}`, size, size)).not.toBeNull();

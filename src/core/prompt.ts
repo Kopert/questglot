@@ -1,6 +1,12 @@
 import { LIMITS } from "../shared/limits.ts";
 
-export function buildSystemPrompt(): string {
+const BOXES = {
+  pixels: "box is in absolute pixels of the screenshot",
+  relative: "box is [left, top, right, bottom], each from 0 to 1000 relative to the width and height of the screenshot",
+};
+
+/** Claude places boxes best in pixels. Most other models do so in a scale from 0 to 1000, whatever the size of the picture. */
+export function buildSystemPrompt(boxes: keyof typeof BOXES): string {
   return `You translate screenshots of video games. Each message has one screenshot and a JSON object with context:
 - targetLanguage: translate into this language, naturally, the way the game would say it
 - sourceLanguage: the language of the game, or null if you should recognise it yourself
@@ -18,7 +24,7 @@ Answer with JSON only, without a code fence or any other words:
  "note": string | null}
 
 blocks: one for each separately placed piece of text, buttons included, in reading order. Keep a sentence that wraps over
-several lines in one block. box is in absolute pixels of the screenshot, tight around the original text. Leave out
+several lines in one block. ${BOXES[boxes]}, tight around the original text. Leave out
 decorative background text and key labels such as F1. If there is no text to translate, blocks is [].
 
 Use the picture to understand who speaks, where the scene takes place and what is a menu. Set speaker only when the

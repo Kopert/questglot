@@ -1,15 +1,15 @@
 import { createHash } from "node:crypto";
-import type { Outcome, Translator } from "../claude/translator.ts";
 import type { Capture, Failure, Profile } from "../shared/types.ts";
 import { buildContext, storyLine } from "./context.ts";
 import { applyFactChanges } from "./facts.ts";
 import { fitForClaude, type Size } from "./image-size.ts";
 import type { Store } from "./store.ts";
+import type { Outcome, Translator } from "./translator.ts";
 
 export type PauseReason = "limit" | "auth" | "account" | "restart" | "user";
 export type QueueStatus =
   | { state: "running" | "idle" }
-  | { state: "paused"; reason: PauseReason; resumesAt: number | null };
+  | { state: "paused"; reason: PauseReason; resumesAt: number | null; message: string | null };
 export type Resize = (png: Uint8Array, to: Size) => Promise<Uint8Array>;
 
 /** One opened profile. Answers that arrive after another profile was opened find that theirs is no longer current. */
@@ -46,7 +46,7 @@ export class Queue {
   readonly #listeners: (() => void)[] = [];
   #translator: Translator;
   #session: Session | null = null;
-  #paused: { reason: PauseReason; resumesAt: number | null } | null = null;
+  #paused: { reason: PauseReason; resumesAt: number | null; message: string | null } | null = null;
   #timer: NodeJS.Timeout | undefined;
   #working = false;
   #opening = 0;
@@ -88,7 +88,7 @@ export class Queue {
     if (opening !== this.#opening) return false;
     this.#session = { profile, captures, damaged: damaged.length };
     if (this.#paused?.reason === "restart") this.#paused = null;
-    if (!this.#paused && captures.some((capture) => capture.state === "waiting")) this.#paused = { reason: "restart", resumesAt: null };
+    if (!this.#paused && captures.some((capture) => capture.state === "waiting")) this.#paused = { reason: "restart", resumesAt: null, message: null };
     this.#changed();
     return true;
   }
@@ -171,9 +171,9 @@ export class Queue {
     for (const listener of this.#listeners) listener();
   }
 
-  #pause(reason: PauseReason, resumesAt: number | null): void {
+  #pause(reason: PauseReason, resumesAt: number | null, message: string | null = null): void {
     clearTimeout(this.#timer);
-    this.#paused = { reason, resumesAt };
+    this.#paused = { reason, resumesAt, message };
     if (resumesAt !== null) this.#waitUntil(resumesAt);
     this.#changed();
   }
@@ -275,7 +275,7 @@ export class Queue {
     if (failure.kind === "limit" || failure.kind === "auth") {
       // A reset time that already passed must not turn into one request after another.
       const resumesAt = failure.kind === "limit" && failure.resetsAt !== null ? Math.max(failure.resetsAt, this.#now() + RECHECK_MS) : null;
-      if (!this.#paused) this.#pause(failure.kind, resumesAt);
+      if (!this.#paused) this.#pause(failure.kind, resumesAt, failure.message ?? null);
       await this.#save(session, { ...capture, state: "waiting" });
     } else await this.#save(session, { ...capture, state: "failed", failure });
   }

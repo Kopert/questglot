@@ -22,6 +22,7 @@ export function failureText(failure: Failure | null): string {
     case "timeout": return "Claude took too long to answer.";
     case "process": return `Claude Code reported a problem: ${failure.message}`;
     case "limit": return "The usage limit was reached.";
+    case "unavailable": return failure.message;
     case "auth": return "Claude Code is not logged in.";
     case undefined: return "The translation failed.";
   }

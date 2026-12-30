@@ -148,7 +148,7 @@ describe("failures", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     translator.answers.push(failed({ kind: "limit", resetsAt: clock + 120_000 }));
     await queue.add(png(1), size);
-    await vi.waitFor(() => { expect(queue.status).toEqual({ state: "paused", reason: "limit", resumesAt: clock + 120_000 }); });
+    await vi.waitFor(() => { expect(queue.status).toEqual({ state: "paused", reason: "limit", resumesAt: clock + 120_000, message: null }); });
     expect(states()).toEqual(["waiting"]);
     await vi.advanceTimersByTimeAsync(119_000);
     expect(queue.status.state).toBe("paused");
@@ -161,7 +161,7 @@ describe("failures", () => {
     translator.answers.push(failed({ kind: "limit", resetsAt: clock - 5000 }));
     await queue.add(png(1), size);
     await settled();
-    expect(queue.status).toEqual({ state: "paused", reason: "limit", resumesAt: clock + 60_000 });
+    expect(queue.status).toEqual({ state: "paused", reason: "limit", resumesAt: clock + 60_000, message: null });
     expect(translator.requests).toHaveLength(1);
   });
   test("a missing login pauses the queue until it is resumed", async () => {
@@ -169,11 +169,29 @@ describe("failures", () => {
     await queue.add(png(1), size);
     await settled();
     await queue.add(png(2), size);
-    expect(queue.status).toEqual({ state: "paused", reason: "auth", resumesAt: null });
+    expect(queue.status).toEqual({ state: "paused", reason: "auth", resumesAt: null, message: null });
     expect(states()).toEqual(["waiting", "waiting"]);
     queue.resume();
     await settled();
     expect(states()).toEqual(["done", "done"]);
+  });
+  test("the words of the service are kept with the pause", async () => {
+    translator.answers.push(failed({ kind: "auth", message: "Unknown key" }));
+    await queue.add(png(1), size);
+    await settled();
+    expect(queue.status).toEqual({ state: "paused", reason: "auth", resumesAt: null, message: "Unknown key" });
+    translator.answers.push(failed({ kind: "limit", resetsAt: null, message: "Out of credits" }));
+    queue.resume();
+    await vi.waitFor(() => { expect(queue.status).toMatchObject({ reason: "limit", message: "Out of credits" }); });
+  });
+  test("what cannot get better by itself is not tried twice, and does not block the next capture", async () => {
+    translator.answers.push(failed({ kind: "unavailable", message: "No such model" }));
+    await queue.add(png(1), size);
+    await queue.add(png(2), size);
+    await settled();
+    expect(states()).toEqual(["failed", "done"]);
+    expect(translator.requests).toHaveLength(2);
+    expect((await new Store(root).loadCaptures("p1")).captures[0]?.failure).toEqual({ kind: "unavailable", message: "No such model" });
   });
   test("a picture that cannot be read fails alone", async () => {
     queue.pause("user");
@@ -192,7 +210,7 @@ describe("opening and changing", () => {
     await queue.add(png(1), size);
     queue = make();
     await queue.open(profile());
-    expect(queue.status).toEqual({ state: "paused", reason: "restart", resumesAt: null });
+    expect(queue.status).toEqual({ state: "paused", reason: "restart", resumesAt: null, message: null });
     expect(translator.requests).toHaveLength(0);
     queue.resume();
     await settled();
