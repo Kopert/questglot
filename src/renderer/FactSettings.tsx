@@ -19,14 +19,14 @@ export function FactSettings({ profile }: { profile: Profile }) {
     <section>
       <h3 id="facts">Known facts</h3>
       <p className="quiet">
-        Names and story that Claude is told with every capture. It adds its own; what you write or edit is locked, and Claude cannot change it.
-        If the list is full, Claude's oldest facts make room for yours.
+        Names and story that the translator is told with every capture. It adds its own; what you write or edit is locked, and the translator
+        cannot change it. If the list is full, its oldest facts make room for yours.
       </p>
       <ul aria-labelledby="facts">
         {profile.facts.map((fact) => (
           <li key={fact.id}>
             <Field label="Fact" hideLabel value={fact.text} onSave={(text) => save(fact.id, text)} />
-            <span title={fact.locked ? "Yours: Claude cannot change it" : "From Claude"}>{fact.locked ? "🔒" : ""}</span>
+            <span title={fact.locked ? "Yours: the translator cannot change it" : "From the translator"}>{fact.locked ? "🔒" : ""}</span>
             <button onClick={() => { void bridge.command({ type: "delete-fact", id: fact.id }); }}>Delete</button>
           </li>
         ))}

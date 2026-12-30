@@ -9,9 +9,8 @@ import { DeleteCapture } from "./DeleteCapture.tsx";
 import { FactSettings } from "./FactSettings.tsx";
 import { Field } from "./Field.tsx";
 import { ShortcutSettings } from "./ShortcutSettings.tsx";
+import { TranslatorSettings } from "./TranslatorSettings.tsx";
 import { UrlSettings } from "./UrlSettings.tsx";
-
-const MODELS = [["haiku", "Haiku (default, uses the least)"], ["sonnet", "Sonnet (misreads less, uses more)"], ["opus", "Opus (uses the most)"]] as const;
 
 function Confirmed({ ask, warning, confirm, onConfirm }: { ask: string; warning: string; confirm: string; onConfirm: () => void }) {
   const [asking, setAsking] = useState(false);
@@ -76,21 +75,7 @@ function SharedSettings({ state }: { state: AppState }) {
       <p className="quiet">These apply to all games.</p>
       <ShortcutSettings state={state} />
       <UrlSettings urls={state.urls} />
-      <section>
-        <h3>Claude</h3>
-        <label className="field">
-          <span>Model</span>
-          <select aria-label="Model" value={state.model} onChange={(event) => { void bridge.command({ type: "set-model", model: event.target.value }); }}>
-            {MODELS.map(([model, name]) => <option key={model} value={model}>{name}</option>)}
-            {MODELS.some(([model]) => model === state.model) ? null : <option value={state.model}>{state.model}</option>}
-          </select>
-        </label>
-        <Field label="Path of Claude Code" placeholder="Found automatically" value={state.claudePath ?? ""} onSave={(path) => {
-          void bridge.command({ type: "set-claude-path", path: path === "" ? null : path });
-          return true;
-        }} />
-        {state.account?.state === "noClaude" ? <p className="warning">Claude Code was not found{state.claudePath ? " at this path" : ""}.</p> : null}
-      </section>
+      <TranslatorSettings state={state} />
     </>
   );
 }

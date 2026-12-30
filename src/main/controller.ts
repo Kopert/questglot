@@ -5,7 +5,7 @@ import { withUserFact } from "../core/facts.ts";
 import { Navigation } from "../core/navigation.ts";
 import { nextFactId, Queue, type Resize } from "../core/queue.ts";
 import { newProfile, newSecret, type Settings, type Store } from "../core/store.ts";
-import { readAddress } from "../endpoint/address.ts";
+import { isKey, readAddress } from "../endpoint/address.ts";
 import type { Connection } from "../endpoint/request.ts";
 import { checkAccelerator } from "../shared/accelerator.ts";
 import type { ActionReply, AppState, FolderChoice, KeyState, Problem, ShortcutState, System, TranslatorChoice } from "../shared/state.ts";
@@ -41,9 +41,6 @@ export interface ControllerOptions {
   listModels: (connection: Connection) => Promise<ModelList>;
   keyFile: { readonly state: KeyState; load: () => Promise<string | null>; save: (key: string | null) => Promise<void> };
 }
-
-/** What can be sent in a header. */
-const KEY = /^[!-~]{1,2000}$/;
 
 /** Stands in while there is no usable account, so captures wait instead of failing. */
 const unavailable: Translator = {
@@ -421,7 +418,7 @@ export class Controller {
 
   async setEndpointKey(text: string | null): Promise<void> {
     const key = text?.trim() ?? null;
-    if (key !== null && !KEY.test(key)) return;
+    if (key !== null && !isKey(key)) return;
     this.#key = key;
     await this.#reconnect(this.#o.keyFile.save(key));
   }
@@ -453,6 +450,7 @@ export class Controller {
     await this.#disconnect();
     await saved;
     await this.checkAccount();
+    this.#changed();
   }
 
   async chooseFolder(choice: FolderChoice): Promise<void> {

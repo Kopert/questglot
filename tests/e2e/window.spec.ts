@@ -62,7 +62,7 @@ test("a corrected capture is marked", async ({ app }) => {
 });
 test("a failed capture shows why and can be tried again", async ({ app }) => {
   const page = await open(app, "malformed");
-  await expect(text(page)).toContainText("Claude's answer could not be read");
+  await expect(text(page)).toContainText("The answer could not be read");
   await app.claude("ok");
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(text(page)).toContainText("My daughter…");

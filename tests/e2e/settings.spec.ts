@@ -60,7 +60,7 @@ test("settings of the game and of the whole app are apart", async ({ app }) => {
   await shared.click();
   await expect(shared).toHaveAttribute("aria-selected", "true");
   await expect(settings(page)).toContainText("These apply to all games");
-  for (const name of ["Shortcuts", "URLs", "Claude"]) await expect(heading(name)).toBeVisible();
+  for (const name of ["Shortcuts", "URLs", "Translator"]) await expect(heading(name)).toBeVisible();
   await expect(heading("Crop")).toBeHidden();
   expect(await settings(page).evaluate((panel) => panel.scrollTop)).toBe(0);
   await page.keyboard.press("ArrowLeft");

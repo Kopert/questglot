@@ -3,6 +3,7 @@ import type { AppState } from "../shared/state.ts";
 import type { UsageWindow } from "../shared/types.ts";
 import { bridge } from "./bridge.ts";
 import { clock } from "./messages.ts";
+import { setTranslator } from "./TranslatorSettings.tsx";
 
 export function accountText({ account, folder }: AppState): string {
   switch (account?.state) {
@@ -58,6 +59,27 @@ function Login({ loggedIn }: { loggedIn: boolean }) {
   );
 }
 
+/** The very first question. Nothing is sent anywhere before the choices that follow it. */
+function TranslatorChoices({ onClaude, onClose }: { onClaude: () => void; onClose: () => void }) {
+  return (
+    <section className="panel" aria-label="Translator">
+      <h2>What should translate?</h2>
+      <p>Nothing is sent before you have set this up. You can change it later.</p>
+      <div className="choices">
+        <button className="choice" onClick={onClaude}>
+          Claude Code
+          <small>Uses the limits of a Claude account that you choose next.</small>
+        </button>
+        <button className="choice" onClick={() => { setTranslator("endpoint"); }}>
+          An endpoint
+          <small>Another model, on this computer or at a service, through an OpenAI-compatible address.</small>
+        </button>
+      </div>
+      <button onClick={onClose}>Close</button>
+    </section>
+  );
+}
+
 export function AccountPanel({ state, firstStart, onClose }: { state: AppState; firstStart: boolean; onClose: () => void }) {
   const { account, folder, usage, accountChanged } = state;
   const [changing, setChanging] = useState(false);
@@ -68,7 +90,9 @@ export function AccountPanel({ state, firstStart, onClose }: { state: AppState; 
     setShownLogin(login);
     setChanging(false);
   }
+  const [claudeChosen, setClaudeChosen] = useState(!firstStart);
   const loggedIn = account?.state === "ready";
+  if (folder.mode === "unset" && !claudeChosen) return <TranslatorChoices onClaude={() => { setClaudeChosen(true); }} onClose={onClose} />;
   if (folder.mode === "unset") {
     return (
       <section className="panel" aria-label="Claude account">

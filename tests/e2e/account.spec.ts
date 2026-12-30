@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import { expect, test, type App } from "./app.ts";
 
 const panel = (page: Page) => page.getByRole("region", { name: "Claude account" });
+const translator = (page: Page) => page.getByRole("region", { name: "Translator" });
+const chooseClaude = async (page: Page): Promise<void> => { await translator(page).getByRole("button", { name: /Claude Code/ }).click(); };
 const capture = async (app: App, page: Page): Promise<void> => {
   await app.chooseWindow(page);
   await page.getByRole("button", { name: "Capture", exact: true }).click();
@@ -12,7 +14,8 @@ const capture = async (app: App, page: Page): Promise<void> => {
 test("the first start asks for an account and sends nothing before the choice", async ({ app }) => {
   await app.settings({});
   const page = await app.launch();
-  await expect(panel(page)).toBeVisible();
+  await expect(translator(page)).toContainText("What should translate?");
+  await chooseClaude(page);
   for (const name of [/Separate folder/, /Another folder/, /This computer's own account/]) await expect(panel(page).getByRole("button", { name })).toBeVisible();
   await app.focus();
   expect(await app.claudeLog()).toBe("");
@@ -30,6 +33,7 @@ test("the first login ends with one clear step, without the choices from before"
   await app.claude("auth");
   await app.settings({});
   const page = await app.launch();
+  await chooseClaude(page);
   await panel(page).getByRole("button", { name: /Separate folder/ }).click();
   await panel(page).getByRole("button", { name: "Log in" }).click();
   await expect(panel(page)).toContainText("Waiting for the login");
@@ -47,6 +51,7 @@ test("the first login ends with one clear step, without the choices from before"
 test("the computer's own account is used only when chosen", async ({ app }) => {
   await app.settings({});
   const page = await app.launch();
+  await chooseClaude(page);
   await panel(page).getByRole("button", { name: /own account/ }).click();
   await expect(panel(page)).toContainText("name@example.com");
   expect(await app.claudeLog()).toContain('"configDir":null');

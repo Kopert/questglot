@@ -29,3 +29,6 @@ export function readAddress(text: string): Address | null {
   const path = url.pathname.replace(/\/+$/, "").replace(/\/chat\/completions$/, "").replace(/\/+$/, "");
   return { address: url.origin + path, origin: url.origin, host: url.host, isOpen: url.protocol === "http:" && !isLocal(url.hostname) };
 }
+
+/** Whether a text can be a key, which is sent in a header. */
+export const isKey = (text: string): boolean => /^[!-~]{1,2000}$/.test(text);

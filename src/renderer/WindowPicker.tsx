@@ -4,7 +4,7 @@ import { bridge } from "./bridge.ts";
 import { startStream } from "./stream.ts";
 
 /** The app's own list of windows and monitors, for systems without a picker. */
-export function WindowPicker({ sources, onClose }: { sources: Source[]; onClose: () => void }) {
+export function WindowPicker({ sources, receiver, onClose }: { sources: Source[]; receiver: string; onClose: () => void }) {
   const [screen, setScreen] = useState<Source | null>(null);
   const [failed, setFailed] = useState(false);
   const choose = async (source: Source): Promise<void> => {
@@ -18,7 +18,7 @@ export function WindowPicker({ sources, onClose }: { sources: Source[]; onClose:
     return (
       <section className="panel" aria-label="Whole screen">
         <h2>{screen.name}</h2>
-        <p>Captures will contain everything on this screen, such as notifications and other windows, and are sent to Claude.</p>
+        <p>Captures will contain everything on this screen, such as notifications and other windows, and are sent to {receiver}.</p>
         {failure}
         <button onClick={() => { void choose(screen); }}>Capture this screen</button>
         <button onClick={() => { setScreen(null); }}>Back</button>
