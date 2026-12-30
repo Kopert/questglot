@@ -1,6 +1,6 @@
 import { desktopCapturer, type BrowserWindow, type DesktopCapturerSource, type Session } from "electron";
 import type { GrabbedFrame, Source } from "../shared/bridge.ts";
-import type { Crop } from "../shared/types.ts";
+import type { Crop, WindowFrame } from "../shared/types.ts";
 
 const GRAB_TIMEOUT_MS = 5000;
 
@@ -47,13 +47,18 @@ export class WindowCapture {
     this.#chosen = this.#sources.find((source) => source.id === id) ?? null;
   }
 
-  grab(crop: Crop): Promise<GrabbedFrame | null> {
+  /** The system's name for the chosen window, where the app knows it. */
+  get chosenId(): string | null {
+    return this.#chosen?.id ?? null;
+  }
+
+  grab(crop: Crop, around: WindowFrame | null): Promise<GrabbedFrame | null> {
     this.#requests += 1;
     const request = this.#requests;
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.grabbed(request, null); }, GRAB_TIMEOUT_MS);
       this.#waiting.set(request, (frame) => { clearTimeout(timer); resolve(frame); });
-      this.#window.webContents.send("grab", request, crop);
+      this.#window.webContents.send("grab", request, crop, around);
     });
   }
 

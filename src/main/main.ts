@@ -13,6 +13,7 @@ import { openLogin } from "./login.ts";
 import { detectDesktop } from "./platform/desktop.ts";
 import { removeLeftoverShortcuts, writeDesktopEntry } from "./platform/kde.ts";
 import { canStayOnTop, setOnTop } from "./platform/on-top.ts";
+import { measureFrame } from "./platform/window-frame.ts";
 import { Shortcuts } from "./shortcuts.ts";
 import { UrlServer } from "./url-server.ts";
 
@@ -76,7 +77,8 @@ async function start(): Promise<void> {
     onTopPossible: canStayOnTop(desktop), setOnTop: (on) => setOnTop(window, on, desktop),
     urls: new UrlServer((action) => controller.run(action)),
     store, dataFolder: data, now: Date.now,
-    grab: (crop) => capture.grab(crop),
+    grab: (crop, frame) => capture.grab(crop, frame),
+    measureFrame: () => measureFrame(capture.chosenId, process.platform),
     resize: (png, to) => Promise.resolve(nativeImage.createFromBuffer(Buffer.from(png)).resize({ ...to, quality: "best" }).toPNG()),
     findClaude: (override) => findClaude(override, process.env, process.platform),
     readAccount: (claudePath, configDir) => readAccount(claudePath, configDir, process.env),

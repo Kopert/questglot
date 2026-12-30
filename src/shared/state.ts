@@ -1,5 +1,5 @@
 import type { QueueStatus } from "../core/queue.ts";
-import type { AccountStatus, Action, Capture, Profile, Usage } from "./types.ts";
+import type { AccountStatus, Action, Capture, Profile, Usage, WindowFrame } from "./types.ts";
 
 export type Problem = "no-window" | "window-closed" | "no-profile" | "no-account" | "no-picture" | "save-failed";
 export type ActionReply = { ok: true } | { ok: false; reason: Problem };
@@ -32,6 +32,8 @@ export interface AppState {
   accountChanged: boolean;
   usage: Usage | null;
   streaming: boolean;
+  /** The measured frame of the game window, or null when it is not known. */
+  frame: WindowFrame | null;
   onTop: boolean;
   onTopPossible: boolean;
   shortcuts: Record<Action, { accelerator: string | null; state: ShortcutState; presses: number }>;

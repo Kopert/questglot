@@ -48,7 +48,7 @@ function GameSettings({ state, profile }: { state: AppState; profile: Profile })
           return true;
         }} />
       </section>
-      <CropSettings profile={profile} streaming={state.streaming} />
+      <CropSettings profile={profile} state={state} />
       <FactSettings key={profile.id} profile={profile} />
       <section>
         <h3>History</h3>

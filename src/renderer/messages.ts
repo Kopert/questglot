@@ -13,7 +13,7 @@ export const PROBLEMS: Record<Problem, string> = {
 export const MISSING = {
   account: "Choose a Claude account to begin.",
   game: "Name your game to begin.",
-  window: "Choose the game window to capture from.",
+  window: "Choose the game window.",
 };
 
 export function failureText(failure: Failure | null): string {

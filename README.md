@@ -38,12 +38,15 @@ are stored on your computer only.
 ### Which windows can be captured
 
 Windowed and borderless games work on both systems. On Windows, a game in exclusive fullscreen is not in the list; choose its
-screen instead, or switch the game to borderless. If the picture includes a title bar, cut it off under **Settings → Crop**.
+screen instead, or switch the game to borderless.
+
+On Windows, the title bar, menu bar and borders are cut off by themselves. On Linux, cut them off once under **Settings →
+Crop**, because the desktop does not tell apps where they are.
 
 ## Shortcuts
 
-There are none until you set them under **Settings → Shortcuts**. After setting one, press it once to confirm that it
-arrives. That first press does nothing else.
+There are none until you set them under **Settings → Shortcuts**. While the settings are in front, pressing
+one only makes it light up, so you can test it.
 
 - **KDE Plasma on Wayland** shows its own window for each new shortcut. Accept it, or the shortcut will not work. If old keys
   stay in KDE's list, use **Remove leftover shortcuts**.

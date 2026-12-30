@@ -66,6 +66,8 @@ One vertical window, freely resizable. The capture takes the full width, so a wi
 - **Following (proposed):** if the newest capture is on screen, a new capture takes its place. If the user has gone back
   to an older one, the view stays there and only the counter changes.
 - Clicking the usage area opens the account panel (see Account).
+- Capture is off until there is a game and a window, and the window says which is missing. The capture in view can be deleted
+  there, after a question.
 - Known facts, history, shortcuts, URLs and cropping live in Settings, not in the main window **(proposed)**.
 
 ## Capturing
@@ -75,7 +77,9 @@ One vertical window, freely resizable. The capture takes the full width, so a wi
   games in exclusive fullscreen do not appear as windows. Picking one shows a warning that everything on that screen,
   such as notifications, is captured and sent to Claude. The app never picks a monitor by itself.
 - The app keeps the window's video stream open and saves a frame as PNG when triggered.
-- Cropping is set per profile, to remove title bars or borders **(proposed)**. Cropped captures are what Claude sees.
+- On Windows the app asks the system where the content of the window begins, and cuts off title bar, menu bar and borders.
+  More can be cut off by hand, per profile. On Linux the desktop does not say which window was picked, so cropping is by hand.
+  Cropped captures are what Claude sees.
 - A capture identical to the one before it is not translated again **(proposed)**.
 - If the game window closes, the app says so and offers the picker.
 
@@ -156,7 +160,8 @@ app shows the last known figures with the time they arrived, and "unknown" until
 
 ## Triggers
 ### Shortcuts
-Four, all optional, no defaults. After setting one, the app asks the user to press it and only then shows it as working.
+Four, all optional, no defaults. The system's word that a shortcut works is not trusted: each press lights it up in the settings,
+so the user can test it. While the settings are in front, that is all a press does.
 On Linux it refuses Ctrl+Alt+F1 to F12, which switch consoles, and explains that other F-keys do not work reliably there.
 
 On KDE the app creates its desktop entry before contacting the system, tells the user to accept KDE's window, and offers

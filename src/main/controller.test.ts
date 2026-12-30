@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from "vitest";
 import { FakeTranslator } from "../../tests/support/fake-translator.ts";
 import { Store } from "../core/store.ts";
-import type { AccountStatus, Crop } from "../shared/types.ts";
+import type { AccountStatus, Crop, WindowFrame } from "../shared/types.ts";
 import { Controller, type Frame } from "./controller.ts";
 
 const ready = (email: string | null = "a@example.com"): AccountStatus => ({ state: "ready", email, plan: "pro" });
@@ -21,11 +21,13 @@ const shortcuts = { states: { capture: unset, previous: unset, next: unset, view
 const setOnTop = vi.fn((_on: boolean): Promise<"applied" | "unsupported"> => Promise.resolve("applied"));
 const grab = vi.fn(async (_crop: Crop): Promise<Frame | null> => { frames += 1; return { png: new Uint8Array([frames]), width: 640, height: 480 }; });
 
+const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
+const measureFrame = vi.fn((): Promise<WindowFrame | null> => Promise.resolve(null));
 const readAccount = vi.fn((_path: string, _folder: string | null) => Promise.resolve(account));
 
 function make(): Controller {
   return new Controller({
-    store, dataFolder: root, grab, urls, shortcuts, setOnTop, system, onTopPossible: true, resize: (png) => Promise.resolve(png), now: () => 1_800_000_000_000,
+    store, dataFolder: root, grab, measureFrame, urls, shortcuts, setOnTop, system, onTopPossible: true, resize: (png) => Promise.resolve(png), now: () => 1_800_000_000_000,
     findClaude: () => Promise.resolve("/bin/claude"), readAccount,
     openLogin: () => Promise.resolve({ opened: true, text: "claude" }),
     makeTranslator: ({ configDir, model }) => {
@@ -47,6 +49,7 @@ beforeEach(async () => {
   shortcuts.set.mockClear();
   setOnTop.mockClear();
   readAccount.mockClear();
+  measureFrame.mockClear();
   urls.start.mockClear();
   urls.stop.mockClear();
   controller = make();
@@ -58,6 +61,7 @@ async function prepare(): Promise<void> {
   await controller.chooseFolder({ mode: "own" });
   await controller.createProfile("Game");
   controller.setStreaming(true);
+  await pause(0); // The window is measured first.
 }
 const done = () => expect.poll(() => controller.state.capture?.state);
 
@@ -80,7 +84,21 @@ describe("capture", () => {
     const crop = { top: 51, right: 1, bottom: 1, left: 1 };
     await controller.changeProfile((p) => ({ ...p, crop }));
     await controller.run("capture");
-    expect(grab).toHaveBeenCalledWith(crop);
+    expect(grab).toHaveBeenCalledWith(crop, null);
+  });
+  test("cuts off the measured frame, also when the size changed just now", async () => {
+    await prepare();
+    const frame = { size: { width: 1442, height: 1132 }, crop: { top: 51, right: 1, bottom: 1, left: 1 } };
+    measureFrame.mockImplementationOnce(async () => { await pause(30); return frame; });
+    controller.pictureResized();
+    await controller.run("capture");
+    expect(grab).toHaveBeenLastCalledWith(expect.anything(), frame);
+    expect(controller.state.frame).toEqual(frame);
+    await controller.changeProfile((p) => ({ ...p, autoCrop: false }));
+    await controller.run("capture");
+    expect(grab).toHaveBeenLastCalledWith(expect.anything(), null);
+    controller.setStreaming(false);
+    expect(controller.state.frame).toBeNull();
   });
   test("says so when no picture came or it could not be saved", async () => {
     await prepare();
@@ -194,7 +212,6 @@ test("stopping waits for what is still being saved", async () => {
   expect((await store.loadSettings()).overlay).toBe(true);
 });
 
-const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 describe("the account that translates is the one shown", () => {
   test("after logging in with another account", async () => {

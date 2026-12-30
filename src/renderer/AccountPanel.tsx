@@ -94,7 +94,10 @@ export function AccountPanel({ state, firstStart, onClose }: { state: AppState; 
   }
   return (
     <section className="panel" aria-label="Claude account">
-      <h2>{firstStart ? "Log in to Claude" : "Claude account"}</h2>
+      <div className="title">
+        <h2>{firstStart ? "Log in to Claude" : "Claude account"}</h2>
+        <button onClick={onClose}>Close</button>
+      </div>
       {accountChanged ? (
         <div className="notice">
           <p>A different account is logged in than before. Translation waits until you confirm it.</p>
@@ -118,7 +121,6 @@ export function AccountPanel({ state, firstStart, onClose }: { state: AppState; 
         <button onClick={() => { void bridge.command({ type: "check-account" }); }}>Check again</button>
         {loggedIn ? <button onClick={() => { void bridge.command({ type: "refresh-usage" }); }}>Refresh usage</button> : null}
         <button aria-expanded={changing} onClick={() => { setChanging(!changing); }}>Change account…</button>
-        <button onClick={onClose}>Close</button>
       </div>
       {changing ? (
         <>

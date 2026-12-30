@@ -7,7 +7,7 @@ import { nextFactId, Queue, type Resize } from "../core/queue.ts";
 import { newProfile, newSecret, type Settings, type Store } from "../core/store.ts";
 import { checkAccelerator } from "../shared/accelerator.ts";
 import type { ActionReply, AppState, FolderChoice, Problem, ShortcutState, System } from "../shared/state.ts";
-import type { AccountStatus, Action, Crop, Profile, Usage } from "../shared/types.ts";
+import type { AccountStatus, Action, Crop, Profile, Usage, WindowFrame } from "../shared/types.ts";
 
 export interface Frame {
   png: Uint8Array;
@@ -17,7 +17,8 @@ export interface Frame {
 export interface ControllerOptions {
   store: Store;
   dataFolder: string;
-  grab: (crop: Crop) => Promise<Frame | null>;
+  grab: (crop: Crop, frame: WindowFrame | null) => Promise<Frame | null>;
+  measureFrame: () => Promise<WindowFrame | null>;
   resize: Resize;
   urls: { start: (port: number, secret: string) => Promise<void>; stop: () => Promise<void> };
   now: () => number;
@@ -69,6 +70,8 @@ export class Controller {
   #urlError: string | null = null;
   #onTopPossible: boolean;
   #streaming = false;
+  #frame: WindowFrame | null = null;
+  #measuring: Promise<void> | null = null;
   #settingsOpen = false;
   #problem: Problem | null = null;
   #lastCapture: Promise<unknown> = Promise.resolve();
@@ -110,6 +113,7 @@ export class Controller {
       accountChanged: this.#accountChanged,
       usage: this.#usage,
       streaming: this.#streaming,
+      frame: this.#frame,
       onTop: this.settings.onTop,
       onTopPossible: this.#onTopPossible,
       shortcuts: this.#shortcutStates(),
@@ -174,7 +178,8 @@ export class Controller {
     if (!profile) return { ok: false, reason: "no-profile" };
     if (!this.#streaming) return { ok: false, reason: "no-window" };
     // The picture is taken now, but added after those of earlier key presses.
-    const picture = this.#o.grab(profile.crop);
+    const grab = (): Promise<Frame | null> => this.#o.grab(profile.crop, profile.autoCrop ? this.#frame : null);
+    const picture = profile.autoCrop && this.#measuring ? this.#measuring.then(grab) : grab();
     const added = this.#lastCapture.then(async (): Promise<ActionReply> => {
       const frame = await picture;
       if (!frame || this.#queue.profile?.id !== profile.id) return { ok: false, reason: "no-picture" };
@@ -193,7 +198,20 @@ export class Controller {
     if (!streaming && this.#streaming) this.#problem = "window-closed";
     else if (streaming && (this.#problem === "no-window" || this.#problem === "window-closed")) this.#problem = null;
     this.#streaming = streaming;
+    if (streaming) this.pictureResized();
+    else this.#frame = null;
     this.#changed();
+  }
+
+  /** Another window, or another size of the same one, has another frame. */
+  pictureResized(): void {
+    const measuring = this.#o.measureFrame().catch(() => null).then((frame) => {
+      if (this.#measuring !== measuring) return; // Measured again meanwhile.
+      this.#measuring = null;
+      this.#frame = this.#streaming ? frame : null;
+      this.#changed();
+    });
+    this.#measuring = measuring;
   }
 
   // Queue

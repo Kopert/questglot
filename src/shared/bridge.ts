@@ -1,6 +1,6 @@
 import type { Command } from "./commands.ts";
 import type { AppState } from "./state.ts";
-import type { Crop } from "./types.ts";
+import type { Crop, WindowFrame } from "./types.ts";
 
 /** A window or monitor that can be captured. `picture` is a small preview as a data URL, or empty. */
 export interface Source {
@@ -26,7 +26,9 @@ export interface Bridge {
   /** The app's own list, or null where the system shows a picker itself. */
   sources(): Promise<Source[] | null>;
   chooseSource(id: string): Promise<void>;
-  onGrab(listener: (request: number, crop: Crop) => void): void;
+  onGrab(listener: (request: number, crop: Crop, frame: WindowFrame | null) => void): void;
   grabbed(request: number, frame: GrabbedFrame | null): Promise<void>;
   streaming(on: boolean): Promise<void>;
+  /** The picture of the game window has another size now. */
+  resized(): Promise<void>;
 }

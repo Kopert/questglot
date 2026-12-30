@@ -1,6 +1,6 @@
-import { cropArea } from "../core/crop.ts";
+import { cropArea, totalCrop } from "../core/crop.ts";
 import type { GrabbedFrame } from "../shared/bridge.ts";
-import type { Crop } from "../shared/types.ts";
+import type { Crop, WindowFrame } from "../shared/types.ts";
 import { bridge } from "./bridge.ts";
 
 // The video stays in the page, invisible: that keeps its last picture available, also when the game stands still.
@@ -41,9 +41,10 @@ function firstPicture(): Promise<void> {
   return new Promise((resolve) => { video.addEventListener("loadeddata", () => { resolve(); }, { once: true }); });
 }
 
-async function grab(crop: Crop): Promise<GrabbedFrame | null> {
+async function grab(crop: Crop, frame: WindowFrame | null): Promise<GrabbedFrame | null> {
   await firstPicture();
-  const area = cropArea({ width: video.videoWidth, height: video.videoHeight }, crop);
+  const size = { width: video.videoWidth, height: video.videoHeight };
+  const area = cropArea(size, totalCrop(crop, frame, size));
   const canvas = new OffscreenCanvas(area.width, area.height);
   const context = canvas.getContext("2d");
   if (!context) return null;
@@ -63,7 +64,8 @@ export function drawPreview(canvas: HTMLCanvasElement): { width: number; height:
 
 export function serveFrames(): void {
   document.body.append(video);
-  bridge.onGrab((request, crop) => {
-    void grab(crop).catch(() => null).then((frame) => bridge.grabbed(request, frame));
+  video.addEventListener("resize", () => { void bridge.resized(); });
+  bridge.onGrab((request, crop, frame) => {
+    void grab(crop, frame).catch(() => null).then((picture) => bridge.grabbed(request, picture));
   });
 }

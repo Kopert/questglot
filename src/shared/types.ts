@@ -51,12 +51,19 @@ export interface Crop {
   bottom: number;
   left: number;
 }
+/** What surrounds the content of a window, for a picture of the given size. */
+export interface WindowFrame {
+  size: { width: number; height: number };
+  crop: Crop;
+}
 export interface Profile {
   id: string;
   name: string;
   sourceLanguage: string | null;
   targetLanguage: string;
+  /** Cut off in addition to the measured frame. */
   crop: Crop;
+  autoCrop: boolean;
   facts: Fact[];
   condenseFacts: boolean;
 }

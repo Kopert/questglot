@@ -47,7 +47,7 @@ async function perform({ window, controller, cleanUp }: Pick<Connection, "window
     case "open-profile": await controller.openProfile(request.id); break;
     case "delete-profile": await controller.deleteProfile(request.id); break;
     case "change-profile": await controller.changeProfile((profile) => ({
-      ...profile, name: request.name ?? profile.name, targetLanguage: request.targetLanguage ?? profile.targetLanguage, crop: request.crop ?? profile.crop,
+      ...profile, name: request.name ?? profile.name, targetLanguage: request.targetLanguage ?? profile.targetLanguage, crop: request.crop ?? profile.crop, autoCrop: request.autoCrop ?? profile.autoCrop,
       sourceLanguage: request.sourceLanguage === undefined ? profile.sourceLanguage : request.sourceLanguage })); break;
     case "save-fact": await controller.saveFact(request.id, request.text); break;
     case "delete-fact": await controller.deleteFact(request.id); break;
@@ -77,6 +77,7 @@ export function connectWindow({ window, controller, capture, store, cleanUp }: C
   handle("sources", () => capture.sources());
   handle("choose-source", (id) => { capture.choose(z.string().parse(id)); });
   handle("grabbed", (request, picture) => { capture.grabbed(z.int().parse(request), frame.parse(picture)); });
+  handle("resized", () => { controller.pictureResized(); });
   handle("streaming", (on) => { controller.setStreaming(z.boolean().parse(on)); });
 
   // Many changes can happen at once; the window needs only the last one.

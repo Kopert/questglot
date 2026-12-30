@@ -68,6 +68,7 @@ footer { border-top: 1px solid var(--line); color: var(--quiet); font-size: 13px
 
 .panel { position: fixed; inset: 0; z-index: 1; overflow: auto; padding: 16px; background: var(--back); display: grid; gap: 12px; align-content: start; justify-items: start; }
 h2 { font-size: 19px; }
+.title { width: 100%; display: flex; align-items: center; justify-content: space-between; }
 h3 { font-size: 14px; color: var(--quiet); font-weight: 500; }
 .sources { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .source { display: grid; gap: 6px; padding: 8px; text-align: left; }

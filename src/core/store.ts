@@ -26,15 +26,19 @@ export type Settings = z.infer<typeof settingsSchema>;
 
 const factFields = { id: z.string(), text: z.string() };
 const edge = z.int().min(0);
-const profileSchema: z.ZodType<Profile> = z.object({
+const profileSchema = z.object({
   id: z.string(),
   name: z.string(),
   sourceLanguage: z.string().nullable(),
   targetLanguage: z.string(),
   crop: z.object({ top: edge, right: edge, bottom: edge, left: edge }),
+  autoCrop: z.boolean().optional(),
   facts: z.array(z.object({ ...factFields, locked: z.boolean() })),
   condenseFacts: z.boolean(),
-});
+}).transform((profile): Profile => ({
+  // A crop that was set by hand already covers the title bar.
+  ...profile, autoCrop: profile.autoCrop ?? Object.values(profile.crop).every((pixels) => pixels === 0),
+}));
 
 const captureSchema: z.ZodType<Capture> = z.object({
   id: z.string(),
@@ -85,7 +89,7 @@ const freshSettings = (): Settings => ({
 
 export const newProfile = (id: string, name: string): Profile => ({
   id, name, sourceLanguage: null, targetLanguage: "English",
-  crop: { top: 0, right: 0, bottom: 0, left: 0 }, facts: [], condenseFacts: false,
+  crop: { top: 0, right: 0, bottom: 0, left: 0 }, autoCrop: true, facts: [], condenseFacts: false,
 });
 
 const isMissing = (error: unknown): boolean => error instanceof Error && "code" in error && error.code === "ENOENT";

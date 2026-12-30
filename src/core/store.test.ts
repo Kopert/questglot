@@ -136,3 +136,12 @@ test.skipIf(process.platform === "win32")("a profile that could not be deleted c
   await store.saveProfile({ ...profile(), name: "Kept" });
   expect((await store.listProfiles())[0]?.name).toBe("Kept");
 });
+
+test("profiles from before automatic cropping keep a crop that was set by hand", async () => {
+  const { autoCrop: _new, ...old } = profile();
+  for (const [id, top] of [["a", 0], ["b", 51]] as const) {
+    await mkdir(join(root, "profiles", id), { recursive: true });
+    await writeFile(join(root, "profiles", id, "profile.json"), JSON.stringify({ ...old, id, crop: { ...old.crop, top } }));
+  }
+  expect((await store.listProfiles()).map((p) => p.autoCrop)).toEqual([true, false]);
+});

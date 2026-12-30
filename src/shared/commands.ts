@@ -25,7 +25,7 @@ export const command = z.discriminatedUnion("type", [
   z.object({ type: z.literal("delete-profile"), id }),
   z.object({
     type: z.literal("change-profile"), name: name.optional(), sourceLanguage: name.nullable().optional(), targetLanguage: name.optional(),
-    crop: z.object({ top: side, right: side, bottom: side, left: side }).optional(),
+    crop: z.object({ top: side, right: side, bottom: side, left: side }).optional(), autoCrop: z.boolean().optional(),
   }),
   z.object({ type: z.literal("save-fact"), id: id.nullable(), text }),
   z.object({ type: z.literal("delete-fact"), id }),

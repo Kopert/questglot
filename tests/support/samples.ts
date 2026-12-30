@@ -20,5 +20,5 @@ export const capture = (id: string, over: Partial<Capture> = {}): Capture => ({
 
 export const profile = (over: Partial<Profile> = {}): Profile => ({
   id: "p1", name: "Game", sourceLanguage: null, targetLanguage: "English",
-  crop: { top: 0, right: 0, bottom: 0, left: 0 }, facts: [], condenseFacts: false, ...over,
+  crop: { top: 0, right: 0, bottom: 0, left: 0 }, autoCrop: true, facts: [], condenseFacts: false, ...over,
 });
