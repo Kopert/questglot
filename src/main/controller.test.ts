@@ -1,0 +1,211 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { FakeTranslator } from "../../tests/support/fake-translator.ts";
+import { Store } from "../core/store.ts";
+import type { AccountStatus, Crop } from "../shared/types.ts";
+import { Controller, type Frame } from "./controller.ts";
+
+const ready = (email: string | null = "a@example.com"): AccountStatus => ({ state: "ready", email, plan: "pro" });
+let root: string;
+let store: Store;
+let account: AccountStatus;
+let translators: { configDir: string | null; model: string; translator: FakeTranslator; stop: ReturnType<typeof vi.fn> }[];
+let frames: number;
+let controller: Controller;
+const grab = vi.fn(async (_crop: Crop): Promise<Frame | null> => { frames += 1; return { png: new Uint8Array([frames]), width: 640, height: 480 }; });
+
+function make(): Controller {
+  return new Controller({
+    store, dataFolder: root, grab, resize: (png) => Promise.resolve(png), now: () => 1_800_000_000_000,
+    findClaude: () => Promise.resolve("/bin/claude"), readAccount: () => Promise.resolve(account),
+    makeTranslator: ({ configDir, model }) => {
+      const translator = new FakeTranslator();
+      const stop = vi.spyOn(translator, "stop");
+      translators.push({ configDir, model, translator, stop });
+      return translator;
+    },
+  });
+}
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "controller "));
+  store = new Store(root);
+  account = ready();
+  translators = [];
+  frames = 0;
+  grab.mockClear();
+  controller = make();
+  await controller.start();
+});
+afterEach(async () => { await controller.stop(); await rm(root, { recursive: true, force: true }); });
+
+async function prepare(): Promise<void> {
+  await controller.chooseFolder({ mode: "own" });
+  await controller.createProfile("Game");
+  controller.setStreaming(true);
+}
+const done = () => expect.poll(() => controller.state.capture?.state);
+
+describe("capture", () => {
+  test("needs an account, a profile and a window, and stores nothing without them", async () => {
+    expect(await controller.run("capture")).toEqual({ ok: false, reason: "no-account" });
+    await controller.chooseFolder({ mode: "own" });
+    expect(await controller.run("capture")).toEqual({ ok: false, reason: "no-profile" });
+    await controller.createProfile("Game");
+    expect(await controller.run("capture")).toEqual({ ok: false, reason: "no-window" });
+    expect(controller.state).toMatchObject({ count: 0, problem: "no-window" });
+    expect(grab).not.toHaveBeenCalled();
+    controller.setStreaming(true);
+    expect(await controller.run("capture")).toEqual({ ok: true });
+    expect(controller.state.problem).toBeNull();
+    await done().toBe("done");
+  });
+  test("uses the crop of the profile", async () => {
+    await prepare();
+    const crop = { top: 51, right: 1, bottom: 1, left: 1 };
+    await controller.changeProfile((p) => ({ ...p, crop }));
+    await controller.run("capture");
+    expect(grab).toHaveBeenCalledWith(crop);
+  });
+  test("says so when no picture came or it could not be saved", async () => {
+    await prepare();
+    grab.mockResolvedValueOnce(null);
+    expect(await controller.run("capture")).toEqual({ ok: false, reason: "no-picture" });
+    vi.spyOn(store, "addCapture").mockRejectedValueOnce(new Error("disk full"));
+    expect(await controller.run("capture")).toEqual({ ok: false, reason: "save-failed" });
+    expect(controller.state.count).toBe(0);
+  });
+  test("keeps the order of the key presses, even if a later picture is ready first", async () => {
+    await prepare();
+    controller.pause();
+    let release = (): void => undefined;
+    grab.mockImplementationOnce(async () => { await new Promise<void>((resolve) => { release = resolve; }); return { png: new Uint8Array([100]), width: 1, height: 1 }; });
+    const both = [controller.run("capture"), controller.run("capture")];
+    expect(grab).toHaveBeenCalledTimes(2);
+    release();
+    await Promise.all(both);
+    controller.run("previous").catch(() => undefined);
+    expect(controller.state.capture?.width).toBe(1);
+  });
+});
+
+describe("looking at captures", () => {
+  test("previous and next move, and a new capture only shows when following", async () => {
+    await prepare();
+    for (let i = 0; i < 3; i += 1) await controller.run("capture");
+    expect(controller.state).toMatchObject({ index: 2, count: 3 });
+    await controller.run("previous");
+    await controller.run("capture");
+    expect(controller.state).toMatchObject({ index: 1, count: 4 });
+    await controller.run("next");
+    await controller.run("next");
+    expect(controller.state.index).toBe(3);
+  });
+  test("deleting keeps the place", async () => {
+    await prepare();
+    for (let i = 0; i < 3; i += 1) await controller.run("capture");
+    const shown = controller.state.capture?.id ?? "";
+    await controller.run("previous");
+    await controller.deleteCapture(controller.state.capture?.id ?? "");
+    expect(controller.state).toMatchObject({ index: 1, count: 2, capture: { id: shown } });
+  });
+  test("view is remembered between runs", async () => {
+    expect(controller.state.overlay).toBe(false);
+    await controller.run("view");
+    expect(controller.state.overlay).toBe(true);
+    const again = make();
+    await again.start();
+    expect(again.state.overlay).toBe(true);
+    await again.stop();
+  });
+  test("each profile keeps its own history, and the last one opens again", async () => {
+    await prepare();
+    await controller.run("capture");
+    const first = controller.state.profile?.id ?? "";
+    await controller.createProfile("Other");
+    expect(controller.state).toMatchObject({ count: 0, index: -1, profile: { name: "Other" } });
+    await controller.openProfile(first);
+    expect(controller.state).toMatchObject({ count: 1, index: 0 });
+    const again = make();
+    await again.start();
+    expect(again.state).toMatchObject({ profile: { id: first }, count: 1 });
+    await again.stop();
+  });
+});
+
+describe("account", () => {
+  test("nothing is started before the user chose a folder", () => {
+    expect(translators).toHaveLength(0);
+    expect(controller.state).toMatchObject({ folder: { mode: "unset", path: null }, account: null });
+  });
+  test.each([[{ mode: "own" as const }, (): string | null => join(root, "claude")], [{ mode: "default" as const }, (): string | null => null], [{ mode: "folder" as const, path: "/tmp/José" }, (): string | null => "/tmp/José"]])(
+    "%j is used as chosen", async (choice, path) => {
+      await controller.chooseFolder(choice);
+      expect(translators.at(-1)?.configDir).toBe(path());
+      expect(controller.state).toMatchObject({ folder: { mode: choice.mode, path: path() }, account: ready() });
+    });
+  test("a folder without a login pauses the queue until there is one", async () => {
+    account = { state: "loggedOut" };
+    await prepare();
+    await controller.run("capture");
+    expect(controller.state).toMatchObject({ queue: { state: "paused", reason: "auth" }, capture: { state: "waiting" } });
+    expect(translators).toHaveLength(0);
+    account = ready();
+    await controller.checkAccount();
+    await done().toBe("done");
+  });
+  test("a different account pauses the queue until the user confirms it", async () => {
+    await prepare();
+    account = ready("b@example.com");
+    await controller.checkAccount();
+    expect(controller.state).toMatchObject({ queue: { state: "paused", reason: "account" }, accountChanged: true });
+    expect(translators[0]?.stop).toHaveBeenCalled();
+    await controller.run("capture");
+    controller.resume();
+    expect(controller.state.queue).toMatchObject({ state: "paused", reason: "account" });
+    const again = make();
+    await again.start();
+    expect(again.state.accountChanged).toBe(true);
+    await again.stop();
+    await controller.confirmAccount();
+    expect(controller.state.accountChanged).toBe(false);
+    await done().toBe("done");
+  });
+  test("choosing a folder or logging in through the app is not an unexpected change", async () => {
+    await prepare();
+    account = ready("b@example.com");
+    await controller.chooseFolder({ mode: "folder", path: "/other" });
+    expect(controller.state.accountChanged).toBe(false);
+    account = ready("c@example.com");
+    await controller.expectLogin();
+    await controller.checkAccount();
+    expect(controller.state.accountChanged).toBe(false);
+  });
+  test("an account without a visible email is asked about once", async () => {
+    await prepare();
+    account = ready(null);
+    await controller.checkAccount();
+    expect(controller.state.accountChanged).toBe(true);
+    await controller.confirmAccount();
+    await controller.checkAccount();
+    expect(controller.state.accountChanged).toBe(false);
+  });
+  test("checking the same account again keeps the running translator", async () => {
+    await prepare();
+    await controller.checkAccount();
+    expect(translators).toHaveLength(1);
+  });
+  test("changing the model starts a new translator and stops the old one", async () => {
+    await prepare();
+    await controller.changeSettings({ model: "opus" });
+    expect(translators.map((t) => t.model)).toEqual(["sonnet", "opus"]);
+    expect(translators[0]?.stop).toHaveBeenCalled();
+  });
+  test("resume does not get around a missing login", async () => {
+    account = { state: "loggedOut" };
+    await prepare();
+    controller.resume();
+    expect(controller.state.queue).toMatchObject({ reason: "auth" });
+  });
+});

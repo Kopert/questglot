@@ -1,0 +1,312 @@
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import type { Translator } from "../claude/translator.ts";
+import { Navigation } from "../core/navigation.ts";
+import { Queue, type Resize } from "../core/queue.ts";
+import { newProfile, type Settings, type Store } from "../core/store.ts";
+import type { ActionReply, AppState, FolderChoice, Problem } from "../shared/state.ts";
+import type { AccountStatus, Action, Crop, Profile, Usage } from "../shared/types.ts";
+
+export interface Frame {
+  png: Uint8Array;
+  width: number;
+  height: number;
+}
+export interface ControllerOptions {
+  store: Store;
+  dataFolder: string;
+  grab: (crop: Crop) => Promise<Frame | null>;
+  resize: Resize;
+  now: () => number;
+  findClaude: (override: string | null) => Promise<string | null>;
+  readAccount: (claudePath: string, configDir: string | null) => Promise<AccountStatus>;
+  makeTranslator: (options: { claudePath: string; configDir: string | null; model: string }) => Translator;
+}
+
+/** Stands in while there is no usable account, so captures wait instead of failing. */
+const unavailable: Translator = {
+  translate: () => Promise.resolve({ ok: false, failure: { kind: "auth" } }),
+  onUsage: () => undefined,
+  refreshUsage: () => Promise.resolve(null),
+  stop: () => Promise.resolve(),
+};
+const CHECK_AGAIN_MS = 60_000;
+
+/** What the app does, without Electron. Buttons, shortcuts and URLs all end up in `run`. */
+export class Controller {
+  readonly #o: ControllerOptions;
+  readonly #queue: Queue;
+  readonly #listeners: (() => void)[] = [];
+  #settings: Settings | null = null;
+  #navigation = new Navigation();
+  #profiles: Profile[] = [];
+  #translator: Translator = unavailable;
+  #account: AccountStatus | null = null;
+  #accountChanged = false;
+  #checkedAt = 0;
+  #usage: Usage | null = null;
+  #streaming = false;
+  #problem: Problem | null = null;
+  #lastCapture: Promise<unknown> = Promise.resolve();
+  #lastCheck: Promise<unknown> = Promise.resolve();
+
+  constructor(options: ControllerOptions) {
+    this.#o = options;
+    const { store, resize, now } = options;
+    this.#queue = new Queue({ store, translator: unavailable, resize, now });
+    this.#queue.onChange(() => {
+      if (this.#queue.captures.length > this.#navigation.count) this.#navigation.added(this.#queue.captures.length);
+      this.#changed();
+    });
+  }
+
+  get settings(): Settings {
+    if (!this.#settings) throw new Error("The app has not started yet");
+    return this.#settings;
+  }
+
+  get state(): AppState {
+    const { captures, profile, damaged, status } = this.#queue;
+    const { index } = this.#navigation;
+    return {
+      profile, damaged, index, queue: status,
+      profiles: this.#profiles.map(({ id, name }) => ({ id, name })),
+      capture: captures[index] ?? null,
+      count: captures.length,
+      waiting: captures.filter((capture) => capture.state === "waiting" || capture.state === "translating").length,
+      overlay: this.settings.overlay,
+      folder: { mode: this.settings.configDir.mode, path: this.#configDir() },
+      account: this.#account,
+      accountChanged: this.#accountChanged,
+      usage: this.#usage,
+      streaming: this.#streaming,
+      onTop: this.settings.onTop,
+      problem: this.#problem,
+    };
+  }
+
+  onChange(listener: () => void): void {
+    this.#listeners.push(listener);
+  }
+
+  async start(): Promise<void> {
+    await this.load();
+    await this.checkAccount();
+  }
+
+  /** Reads settings, profiles and history. Claude Code is not touched. */
+  async load(): Promise<void> {
+    this.#settings = await this.#o.store.loadSettings();
+    this.#profiles = await this.#o.store.listProfiles();
+    const active = this.#profiles.find((profile) => profile.id === this.settings.activeProfile) ?? this.#profiles[0];
+    if (active) await this.#show(active);
+  }
+
+  async stop(): Promise<void> {
+    this.#queue.close();
+    await this.#translator.stop();
+  }
+
+  async run(action: Action): Promise<ActionReply> {
+    const reply = await this.#act(action);
+    this.#problem = reply.ok ? null : reply.reason;
+    this.#changed();
+    return reply;
+  }
+
+  async #act(action: Action): Promise<ActionReply> {
+    switch (action) {
+      case "capture": return this.#capture();
+      case "previous": this.#navigation.previous(); break;
+      case "next": this.#navigation.next(this.#queue.captures.length); break;
+      case "view": await this.changeSettings({ overlay: !this.settings.overlay }); break;
+    }
+    return { ok: true };
+  }
+
+  async #capture(): Promise<ActionReply> {
+    const { profile } = this.#queue;
+    if (this.settings.configDir.mode === "unset") return { ok: false, reason: "no-account" };
+    if (!profile) return { ok: false, reason: "no-profile" };
+    if (!this.#streaming) return { ok: false, reason: "no-window" };
+    // The picture is taken now, but added after those of earlier key presses.
+    const picture = this.#o.grab(profile.crop);
+    const added = this.#lastCapture.then(async (): Promise<ActionReply> => {
+      const frame = await picture;
+      if (!frame || this.#queue.profile?.id !== profile.id) return { ok: false, reason: "no-picture" };
+      try {
+        await this.#queue.add(frame.png, { width: frame.width, height: frame.height });
+        return { ok: true };
+      } catch {
+        return { ok: false, reason: "save-failed" };
+      }
+    });
+    this.#lastCapture = added;
+    return added;
+  }
+
+  setStreaming(streaming: boolean): void {
+    this.#streaming = streaming;
+    if (streaming && this.#problem === "no-window") this.#problem = null;
+    this.#changed();
+  }
+
+  // Queue
+
+  pause(): void {
+    this.#queue.pause("user");
+  }
+
+  resume(): void {
+    if (this.#translator === unavailable) void this.checkAccount();
+    else this.#queue.resume();
+  }
+
+  async retry(captureId: string): Promise<void> {
+    await this.#queue.retry(captureId);
+  }
+
+  async deleteCapture(captureId: string): Promise<void> {
+    const index = this.#queue.captures.findIndex((capture) => capture.id === captureId);
+    if (index < 0) return;
+    this.#navigation.removed(index, this.#queue.captures.length - 1);
+    await this.#queue.remove(captureId);
+  }
+
+  // Profiles
+
+  async createProfile(name: string): Promise<void> {
+    const profile = newProfile(randomUUID(), name);
+    await this.#o.store.saveProfile(profile);
+    this.#profiles.push(profile);
+    await this.#show(profile);
+  }
+
+  async openProfile(id: string): Promise<void> {
+    this.#profiles = await this.#o.store.listProfiles();
+    const profile = this.#profiles.find((p) => p.id === id);
+    if (profile) await this.#show(profile);
+  }
+
+  async changeProfile(change: (profile: Profile) => Profile): Promise<void> {
+    await this.#queue.changeProfile(change);
+    const { profile } = this.#queue;
+    if (profile) this.#profiles = this.#profiles.map((p) => (p.id === profile.id ? profile : p));
+    this.#changed();
+  }
+
+  async #show(profile: Profile): Promise<void> {
+    this.#navigation = new Navigation();
+    await this.#queue.open(profile);
+    if (this.settings.activeProfile !== profile.id) await this.changeSettings({ activeProfile: profile.id });
+  }
+
+  // Settings and account
+
+  async changeSettings(change: Partial<Settings>): Promise<void> {
+    const before = this.settings;
+    this.#settings = { ...before, ...change };
+    this.#changed();
+    await this.#o.store.saveSettings(this.#settings);
+    if (this.#settings.model !== before.model || this.#settings.claudePath !== before.claudePath) {
+      await this.#disconnect();
+      await this.checkAccount();
+    }
+  }
+
+  async chooseFolder(choice: FolderChoice): Promise<void> {
+    this.#queue.pause("auth");
+    await this.#disconnect();
+    this.#account = null;
+    this.#usage = null;
+    await this.changeSettings({ configDir: choice, confirmedAccount: null });
+    await this.checkAccount();
+  }
+
+  /** The user is about to log in through the app, so whichever account appears next is the chosen one. */
+  async expectLogin(): Promise<void> {
+    await this.changeSettings({ confirmedAccount: null });
+  }
+
+  async confirmAccount(): Promise<void> {
+    if (this.#account?.state !== "ready") return;
+    await this.changeSettings({ confirmedAccount: this.#account.email ?? "unknown" });
+    await this.checkAccount();
+  }
+
+  /** Called whenever the app gets the focus. Another check soon after a good one is skipped. */
+  async checkAccountAfterFocus(): Promise<void> {
+    if (this.#account?.state === "ready" && this.#o.now() - this.#checkedAt < CHECK_AGAIN_MS) return;
+    await this.checkAccount();
+  }
+
+  checkAccount(): Promise<void> {
+    const next = this.#lastCheck.then(() => this.#check());
+    this.#lastCheck = next.catch(() => undefined);
+    return next;
+  }
+
+  async refreshUsage(): Promise<void> {
+    await this.#translator.refreshUsage();
+  }
+
+  async #check(): Promise<void> {
+    if (this.settings.configDir.mode === "unset") return;
+    const { configDir: chosen, model } = this.settings;
+    const configDir = this.#configDir();
+    const claudePath = await this.#o.findClaude(this.settings.claudePath);
+    const account: AccountStatus = claudePath ? await this.#o.readAccount(claudePath, configDir) : { state: "noClaude" };
+    if (chosen !== this.settings.configDir) return; // Changed meanwhile; that change starts its own check.
+    this.#account = account;
+    this.#checkedAt = this.#o.now();
+    if (account.state !== "ready" || !claudePath) {
+      this.#accountChanged = false;
+      this.#queue.pause("auth");
+      await this.#disconnect();
+      return;
+    }
+    const email = account.email ?? "unknown";
+    this.#accountChanged = this.settings.confirmedAccount !== null && this.settings.confirmedAccount !== email;
+    if (this.#accountChanged) {
+      this.#queue.pause("account");
+      await this.#disconnect();
+      return;
+    }
+    if (this.settings.confirmedAccount === null) await this.changeSettings({ confirmedAccount: email });
+    const { status } = this.#queue;
+    const held = status.state === "paused" && (status.reason === "auth" || status.reason === "account");
+    // After a failed login the running process may still hold the old one, so it is replaced as well.
+    if (this.#translator === unavailable || held) {
+      await this.#disconnect();
+      this.#connect(this.#o.makeTranslator({ claudePath, configDir, model }));
+    }
+    if (held) this.#queue.resume();
+    this.#changed();
+  }
+
+  #connect(translator: Translator): void {
+    translator.onUsage((usage) => {
+      this.#usage = usage;
+      this.#changed();
+    });
+    this.#translator = translator;
+    this.#queue.useTranslator(translator);
+  }
+
+  async #disconnect(): Promise<void> {
+    const old = this.#translator;
+    this.#translator = unavailable;
+    this.#queue.useTranslator(unavailable);
+    await old.stop();
+  }
+
+  #configDir(): string | null {
+    const choice = this.settings.configDir;
+    if (choice.mode === "folder") return choice.path;
+    return choice.mode === "own" ? join(this.#o.dataFolder, "claude") : null;
+  }
+
+  #changed(): void {
+    for (const listener of this.#listeners) listener();
+  }
+}

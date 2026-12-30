@@ -1,0 +1,30 @@
+import type { Command } from "./commands.ts";
+import type { AppState } from "./state.ts";
+import type { Crop } from "./types.ts";
+
+/** A window or monitor that can be captured. `picture` is a small preview as a data URL, or empty. */
+export interface Source {
+  id: string;
+  name: string;
+  picture: string;
+  screen: boolean;
+}
+export interface GrabbedFrame {
+  png: Uint8Array;
+  width: number;
+  height: number;
+}
+
+/** What the preload script offers the window. */
+export interface Bridge {
+  command(command: Command): Promise<void>;
+  state(): Promise<AppState>;
+  onState(listener: (state: AppState) => void): void;
+  image(captureId: string): Promise<Uint8Array>;
+  /** The app's own list, or null where the system shows a picker itself. */
+  sources(): Promise<Source[] | null>;
+  chooseSource(id: string): Promise<void>;
+  onGrab(listener: (request: number, crop: Crop) => void): void;
+  grabbed(request: number, frame: GrabbedFrame | null): Promise<void>;
+  streaming(on: boolean): Promise<void>;
+}

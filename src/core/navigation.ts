@@ -7,6 +7,10 @@ export class Navigation {
     return this.#index;
   }
 
+  get count(): number {
+    return this.#count;
+  }
+
   get followsNewest(): boolean {
     return this.#index === this.#count - 1;
   }

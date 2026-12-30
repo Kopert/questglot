@@ -140,7 +140,7 @@ export class Queue {
     this.#translator = translator;
   }
 
-  pause(reason: "account" | "user"): void {
+  pause(reason: "account" | "auth" | "user"): void {
     this.#pause(reason, null);
   }
 
@@ -263,7 +263,7 @@ export class Queue {
     if (failure.kind === "limit" || failure.kind === "auth") {
       // A reset time that already passed must not turn into one request after another.
       const resumesAt = failure.kind === "limit" && failure.resetsAt !== null ? Math.max(failure.resetsAt, this.#now() + RECHECK_MS) : null;
-      this.#pause(failure.kind, resumesAt);
+      if (!this.#paused) this.#pause(failure.kind, resumesAt);
       await this.#save(session, { ...capture, state: "waiting" });
     } else await this.#save(session, { ...capture, state: "failed", failure });
   }
