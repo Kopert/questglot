@@ -134,7 +134,7 @@ Messages from a server are shortened and shown as plain text. Texts in the windo
 
 ## Code (proposed)
 - `src/core`: the `Translator` interface and the prompt move here from `src/claude`, plus the scoring used by the test button and the script.
-- `src/endpoint`: address, key-free client, model list, translator. Like `src/claude`, it does not import Electron.
+- `src/endpoint`: address, web requests, model list, translator. Like `src/claude`, it does not import Electron.
 - `src/main`: the key file; the controller connects either translator. Checks of the Claude login run only while Claude Code is chosen.
 - Settings gain `translator` (default `claude`) and `endpoint` (address, model). Old settings files keep working.
 
