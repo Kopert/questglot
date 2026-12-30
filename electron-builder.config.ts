@@ -13,6 +13,6 @@ const config: Configuration = {
   publish: null,
   linux: { target: ["AppImage"], category: "Utility", executableName: "questglot", artifactName: "${productName}-${version}.${ext}" },
   win: { target: ["nsis", "zip"], artifactName: "${productName}-${version}-windows.${ext}" },
-  nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, artifactName: "${productName}-${version}-setup.${ext}" },
+  nsis: { oneClick: false, perMachine: false, include: "assets/installer.nsh", allowToChangeInstallationDirectory: true, artifactName: "${productName}-${version}-setup.${ext}" },
 };
 export default config;

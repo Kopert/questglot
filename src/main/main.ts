@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut, nativeImage, session } from "electron";
+import { app, BrowserWindow, dialog, globalShortcut, nativeImage, session } from "electron";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { findClaude, readAccount } from "../claude/account.ts";
@@ -106,6 +106,7 @@ if (app.requestSingleInstanceLock()) {
   app.on("window-all-closed", () => { app.quit(); });
   app.whenReady().then(start).catch((error: unknown) => {
     console.error(error);
+    dialog.showErrorBox(`${APP_NAME} could not start`, `${error instanceof Error ? error.message : String(error)}\n\nIts data is in ${data}`);
     app.exit(1);
   });
 } else app.quit();

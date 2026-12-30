@@ -78,3 +78,9 @@ test("starting again replaces the secret, and stopping closes the port", async (
   await server.stop();
   await expect(get(`/${"c".repeat(48)}/capture`)).rejects.toThrow("ECONNREFUSED");
 });
+
+test("switching off while it is still starting leaves nothing running", async () => {
+  await server.stop();
+  await Promise.all([server.start(port, secret), server.stop()]);
+  await expect(get(`/${secret}/next`)).rejects.toThrow("ECONNREFUSED");
+});

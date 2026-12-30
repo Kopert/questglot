@@ -1,7 +1,7 @@
 import type { QueueStatus } from "../core/queue.ts";
 import type { AccountStatus, Action, Capture, Profile, Usage } from "./types.ts";
 
-export type Problem = "no-window" | "no-profile" | "no-account" | "no-picture" | "save-failed";
+export type Problem = "no-window" | "window-closed" | "no-profile" | "no-account" | "no-picture" | "save-failed";
 export type ActionReply = { ok: true } | { ok: false; reason: Problem };
 
 /** Where Claude Code keeps the login. `own` is the app's separate folder, `default` the computer's own account. */

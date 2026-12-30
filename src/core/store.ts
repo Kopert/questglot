@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import type { Dirent } from "node:fs";
 import { copyFile, mkdir, open, readdir, readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
@@ -89,9 +90,11 @@ export const newProfile = (id: string, name: string): Profile => ({
 
 const isMissing = (error: unknown): boolean => error instanceof Error && "code" in error && error.code === "ENOENT";
 
-async function list(folder: string): Promise<string[]> {
+const isId = (name: string): boolean => /^[\w-]+$/.test(name);
+
+async function list(folder: string): Promise<Dirent[]> {
   try {
-    return (await readdir(folder)).toSorted();
+    return (await readdir(folder, { withFileTypes: true })).toSorted((a, b) => (a.name < b.name ? -1 : 1));
   } catch (error) {
     if (isMissing(error)) return [];
     throw error;
@@ -141,7 +144,9 @@ export class Store {
 
   async listProfiles(): Promise<Profile[]> {
     const profiles: Profile[] = [];
-    for (const id of await list(join(this.#root, "profiles"))) {
+    for (const entry of await list(join(this.#root, "profiles"))) {
+      const id = entry.name;
+      if (!entry.isDirectory() || !isId(id)) continue;
       const file = join(this.#profile(id), "profile.json");
       const profile = await read(file, profileSchema);
       if (profile === "damaged") {
@@ -160,16 +165,22 @@ export class Store {
   async deleteProfile(id: string): Promise<void> {
     const folder = this.#profile(id);
     this.#deleted.add(id);
-    await this.#inOrder(() => rm(folder, { recursive: true, force: true }));
+    try {
+      await this.#inOrder(() => rm(folder, { recursive: true, force: true }));
+    } catch (error) {
+      this.#deleted.delete(id);
+      throw error;
+    }
   }
 
   /** Captures in the order they were taken. Damaged ones stay on disk and are listed by ID. */
   async loadCaptures(profileId: string): Promise<{ captures: Capture[]; damaged: string[] }> {
     const captures: Capture[] = [];
     const damaged: string[] = [];
-    const names = await list(join(this.#profile(profileId), "captures"));
+    const names = (await list(join(this.#profile(profileId), "captures"))).map((entry) => entry.name);
     for (const name of names.filter((n) => n.endsWith(".json"))) {
       const id = name.slice(0, -".json".length);
+      if (!isId(id)) continue; // Such as a copy made by a sync program.
       const capture = await read(this.#capture(profileId, id, "json"), captureSchema);
       if (capture === "missing") continue;
       if (capture === "damaged" || !names.includes(`${id}.png`)) damaged.push(id);
@@ -201,16 +212,21 @@ export class Store {
 
   /** Waits for every save that has begun. */
   async finish(): Promise<void> {
-    await this.#lastWrite;
+    let last: unknown;
+    do {
+      last = this.#lastWrite;
+      await last;
+      await new Promise((resolve) => { setImmediate(resolve); }); // Some saves consist of several writes.
+    } while (last !== this.#lastWrite);
   }
 
   #profile(id: string): string {
-    if (!/^[\w-]+$/.test(id)) throw new Error(`Invalid ID: ${JSON.stringify(id)}`);
+    if (!isId(id)) throw new Error(`Invalid ID: ${JSON.stringify(id)}`);
     return join(this.#root, "profiles", id);
   }
 
   #capture(profileId: string, id: string, kind: "json" | "png"): string {
-    if (!/^[\w-]+$/.test(id)) throw new Error(`Invalid ID: ${JSON.stringify(id)}`);
+    if (!isId(id)) throw new Error(`Invalid ID: ${JSON.stringify(id)}`);
     return join(this.#profile(profileId), "captures", `${id}.${kind}`);
   }
 

@@ -37,17 +37,31 @@ export function checkAccelerator(accelerator: string, platform: NodeJS.Platform,
   return { ok: true, warning: functionKey && wayland ? "function-key" : null };
 }
 
+/** Letters lie elsewhere on other keyboards, so the typed letter counts, then the layout, and the place of the key last. */
+function letter(code: string, typed: string, layout: ReadonlyMap<string, string> | undefined): string | null {
+  if (code.startsWith("Numpad")) return null;
+  const isLetter = (text: string | undefined): text is string => text !== undefined && /^[a-z]$/i.test(text);
+  if (isLetter(typed)) return typed.toUpperCase();
+  const printed = layout?.get(code);
+  if (isLetter(printed)) return printed.toUpperCase();
+  // Punctuation in the place of a letter. Other alphabets still use the letters of the place in shortcuts.
+  if (printed !== undefined && /^[!-~]$/.test(printed)) return null;
+  return /^Key([A-Z])$/.exec(code)?.[1] ?? null;
+}
+
 function keyName(code: string): string | null {
-  const plain = /^(?:Key([A-Z])|Digit(\d))$/.exec(code);
-  if (plain) return plain[1] ?? plain[2] ?? null;
+  const digit = /^Digit(\d)$/.exec(code);
+  if (digit) return digit[1] ?? null;
   const pad = /^Numpad(\d)$/.exec(code);
   if (pad) return `num${pad[1] ?? ""}`;
   return isFunctionKey(code) ? code : (NAMED[code] ?? null);
 }
 
 /** The shortcut for a key press, or null while only modifiers or an unsupported key are down. */
-export function acceleratorFromKey(event: { code: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }): string | null {
-  const key = keyName(event.code);
+export function acceleratorFromKey(
+  event: { code: string; key: string; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; metaKey: boolean }, layout?: ReadonlyMap<string, string>,
+): string | null {
+  const key = letter(event.code, event.key, layout) ?? keyName(event.code);
   if (key === null) return null;
   const down = { Control: event.ctrlKey, Alt: event.altKey, Shift: event.shiftKey, Super: event.metaKey };
   return [...MODIFIERS.filter((name) => down[name]), key].join("+");

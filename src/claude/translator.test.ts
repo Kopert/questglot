@@ -107,3 +107,15 @@ test("a program that the system refuses to start is a failure like any other", a
   const { translator } = start("ok", { claudePath: join(folder, "file", "claude") });
   expect(await translator.translate(request)).toMatchObject({ ok: false, failure: { kind: "process", message: expect.stringContaining("could not start") as unknown } });
 });
+
+test.skipIf(process.platform === "win32")("stopping does not wait for programs that Claude Code left behind", async () => {
+  const script = join(folder, "claude");
+  await writeFile(script, "#!/bin/sh\nsleep 6 &\nexec sleep 6\n", { mode: 0o755 });
+  const { translator } = start("ok", { claudePath: script });
+  const pending = translator.translate(request);
+  await new Promise((resolve) => { setTimeout(resolve, 100); });
+  const begun = Date.now();
+  await translator.stop();
+  expect(Date.now() - begun).toBeLessThan(4500);
+  expect((await pending).ok).toBe(false);
+}, 10_000);

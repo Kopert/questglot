@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from "vitest";
 import { FakeTranslator } from "../../tests/support/fake-translator.ts";
 import { Store } from "../core/store.ts";
 import type { AccountStatus, Crop } from "../shared/types.ts";
@@ -11,7 +11,7 @@ const ready = (email: string | null = "a@example.com"): AccountStatus => ({ stat
 let root: string;
 let store: Store;
 let account: AccountStatus;
-let translators: { configDir: string | null; model: string; translator: FakeTranslator; stop: ReturnType<typeof vi.fn> }[];
+let translators: { configDir: string | null; model: string; translator: FakeTranslator; stop: MockInstance<() => Promise<void>> }[];
 let frames: number;
 let controller: Controller;
 const urls = { start: vi.fn((_port: number, _secret: string) => Promise.resolve()), stop: vi.fn(() => Promise.resolve()) };
@@ -191,6 +191,111 @@ test("stopping waits for what is still being saved", async () => {
   await Promise.resolve();
   expect(saved).toBe(true);
   expect((await store.loadSettings()).overlay).toBe(true);
+});
+
+const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+describe("the account that translates is the one shown", () => {
+  test("after logging in with another account", async () => {
+    await prepare();
+    await controller.run("capture");
+    await done().toBe("done");
+    await controller.login();
+    account = ready("b@example.com");
+    await controller.checkAccountAfterFocus();
+    expect(controller.state.account).toMatchObject({ email: "b@example.com" });
+    await controller.run("capture");
+    await done().toBe("done");
+    expect(translators[0]?.stop).toHaveBeenCalled();
+    expect(translators[0]?.translator.requests).toHaveLength(1);
+  });
+  test("when the login is finished only after coming back once", async () => {
+    await prepare();
+    await controller.login();
+    await controller.checkAccountAfterFocus();
+    account = ready("b@example.com");
+    await controller.checkAccountAfterFocus();
+    expect(controller.state.account).toMatchObject({ email: "b@example.com" });
+    const before = translators.slice(0, -1);
+    await controller.run("capture");
+    await done().toBe("done");
+    expect(before.flatMap((t) => t.translator.requests)).toEqual([]);
+  });
+  test("when the folder changes during a check", async () => {
+    await prepare();
+    translators[0]?.stop.mockImplementation(() => pause(60));
+    readAccount.mockImplementationOnce(async () => { await pause(25); return ready(); });
+    const check = controller.checkAccount();
+    await pause(5);
+    account = ready("b@example.com");
+    await Promise.all([check, controller.chooseFolder({ mode: "folder", path: "/other" })]);
+    await controller.run("capture");
+    await done().toBe("done");
+    expect(translators.filter((t) => t.translator.requests.length > 0).map((t) => t.configDir)).toEqual(["/other"]);
+  });
+});
+
+describe("switching games", () => {
+  test("a translation that ends meanwhile does not disturb the view", async () => {
+    await prepare();
+    const small = controller.state.profile?.id ?? "";
+    await controller.run("capture");
+    await done().toBe("done");
+    await controller.createProfile("Big");
+    for (let i = 0; i < 3; i += 1) await controller.run("capture");
+    await expect.poll(() => controller.state.waiting).toBe(0);
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    const translator = translators.at(-1)?.translator;
+    if (translator) translator.hold = promise.then(() => undefined);
+    await controller.run("capture");
+    await done().toBe("translating");
+    const load = store.loadCaptures.bind(store);
+    vi.spyOn(store, "loadCaptures").mockImplementationOnce(async (id) => { resolve(undefined); await pause(40); return load(id); });
+    await controller.openProfile(small);
+    expect(controller.state).toMatchObject({ index: 0, count: 1, capture: { state: "done" } });
+  });
+  test("the last choice wins, even if an earlier one loads slower", async () => {
+    await prepare();
+    const first = controller.state.profile?.id ?? "";
+    await controller.createProfile("B");
+    const second = controller.state.profile?.id ?? "";
+    await controller.createProfile("C");
+    const load = store.loadCaptures.bind(store);
+    vi.spyOn(store, "loadCaptures").mockImplementationOnce(async (id) => { await pause(60); return load(id); });
+    await Promise.all([controller.openProfile(first), pause(20).then(() => controller.openProfile(second))]);
+    expect(controller.state.profile?.name).toBe("B");
+    expect(controller.settings.activeProfile).toBe(second);
+  });
+});
+
+test("resuming before the account is checked takes effect after the check", async () => {
+  await prepare();
+  const translator = translators.at(-1)?.translator;
+  if (translator) translator.hold = new Promise(() => undefined);
+  await controller.run("capture");
+  await done().toBe("translating");
+  const again = make();
+  await again.load();
+  expect(again.state.queue).toMatchObject({ reason: "restart" });
+  again.resume();
+  await expect.poll(() => again.state.capture?.state).toBe("done");
+  await again.stop();
+});
+test("captures made just before quitting are saved whole", async () => {
+  await prepare();
+  for (let i = 0; i < 5; i += 1) void controller.run("capture");
+  await controller.stop();
+  const { captures } = await store.loadCaptures((await store.listProfiles())[0]?.id ?? "");
+  expect(captures).toHaveLength(5);
+});
+test("a game window that closed is reported until another is chosen", async () => {
+  await prepare();
+  controller.setStreaming(false);
+  expect(controller.state.problem).toBe("window-closed");
+  await controller.run("previous");
+  expect(controller.state.problem).toBe("window-closed");
+  controller.setStreaming(true);
+  expect(controller.state.problem).toBeNull();
 });
 
 describe("changes while the account is being checked", () => {

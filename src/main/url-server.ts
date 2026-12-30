@@ -20,13 +20,29 @@ function answer(response: ServerResponse, status: number, body: object): void {
 export class UrlServer {
   readonly #run: (action: Action) => Promise<ActionReply>;
   #server: Server | null = null;
+  #last: Promise<unknown> = Promise.resolve();
 
   constructor(run: (action: Action) => Promise<ActionReply>) {
     this.#run = run;
   }
 
-  async start(port: number, secret: string): Promise<void> {
-    await this.stop();
+  start(port: number, secret: string): Promise<void> {
+    return this.#inTurn(() => this.#start(port, secret));
+  }
+
+  stop(): Promise<void> {
+    return this.#inTurn(() => this.#stop());
+  }
+
+  /** One after another, so the last request is what counts. */
+  #inTurn(work: () => Promise<void>): Promise<void> {
+    const next = this.#last.then(work);
+    this.#last = next.catch(() => undefined);
+    return next;
+  }
+
+  async #start(port: number, secret: string): Promise<void> {
+    await this.#stop();
     const server = createServer((request, response) => {
       this.#handle(request, response, port, secret).catch(() => { answer(response, 500, { ok: false }); });
     });
@@ -39,7 +55,7 @@ export class UrlServer {
     this.#server = server;
   }
 
-  async stop(): Promise<void> {
+  async #stop(): Promise<void> {
     const server = this.#server;
     this.#server = null;
     if (!server) return;

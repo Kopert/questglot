@@ -251,3 +251,14 @@ describe("opening and changing", () => {
     expect(seen).toEqual(expect.arrayContaining(["waiting", "translating", "done"]));
   });
 });
+
+test("a correction is dropped when its line was deleted meanwhile", async () => {
+  translator.answers.push({ ok: true, result: said("one", "One") }, { ok: true, result: said("two", "Two") }, { ok: true, result: { ...said("three", "Three"), previousCorrection: "Two, corrected" } });
+  await queue.add(png(1), size);
+  const second = await queue.add(png(2), size);
+  await settled();
+  translator.onRequest = async () => { await queue.remove(second.id); };
+  await queue.add(png(3), size);
+  await settled();
+  expect(translations()).toEqual(["One", "Three"]);
+});

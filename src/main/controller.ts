@@ -43,6 +43,8 @@ const unavailable: Translator = {
   stop: () => Promise.resolve(),
 };
 const CHECK_AGAIN_MS = 60_000;
+const LOGIN_MS = 15 * 60_000;
+const QUIT_WAIT_MS = 2000;
 
 /** What the app does, without Electron. Buttons, shortcuts and URLs all end up in `run`. */
 export class Controller {
@@ -52,7 +54,14 @@ export class Controller {
   #settings: Settings | null = null;
   #navigation = new Navigation();
   #profiles: Profile[] = [];
+  #shown: string | null = null;
+  #opening = 0;
   #translator: Translator = unavailable;
+  /** The login and model the translator was made with. */
+  #connection: { configDir: string | null; claudePath: string; model: string; email: string } | null = null;
+  #resumeWhenConnected = false;
+  /** Until then a login may be under way in a terminal. */
+  #loginUntil = 0;
   #account: AccountStatus | null = null;
   #accountChanged = false;
   #checkedAt = 0;
@@ -70,6 +79,11 @@ export class Controller {
     const { store, resize, now } = options;
     this.#queue = new Queue({ store, translator: unavailable, resize, now });
     this.#queue.onChange(() => {
+      const id = this.#queue.profile?.id ?? null;
+      if (id !== this.#shown) {
+        this.#shown = id;
+        this.#navigation = new Navigation();
+      }
       if (this.#queue.captures.length > this.#navigation.count) this.#navigation.added(this.#queue.captures.length);
       this.#changed();
     });
@@ -125,16 +139,20 @@ export class Controller {
     if (this.settings.urls.enabled) await this.#applyUrls();
   }
 
+  /** Captures already made are still saved, but a picture that does not arrive is not waited for long. */
   async stop(): Promise<void> {
-    this.#queue.close();
     await this.#o.urls.stop();
+    await Promise.race([this.#lastCapture, new Promise((resolve) => { setTimeout(resolve, QUIT_WAIT_MS).unref(); })]);
+    await this.#queue.added();
+    this.#queue.close();
     await this.#translator.stop();
     await this.#o.store.finish();
   }
 
   async run(action: Action): Promise<ActionReply> {
     const reply = await this.#act(action);
-    this.#problem = reply.ok ? null : reply.reason;
+    if (!reply.ok) this.#problem = reply.reason;
+    else if (this.#problem !== "window-closed") this.#problem = null;
     this.#changed();
     return reply;
   }
@@ -171,8 +189,9 @@ export class Controller {
   }
 
   setStreaming(streaming: boolean): void {
+    if (!streaming && this.#streaming) this.#problem = "window-closed";
+    else if (streaming && (this.#problem === "no-window" || this.#problem === "window-closed")) this.#problem = null;
     this.#streaming = streaming;
-    if (streaming && this.#problem === "no-window") this.#problem = null;
     this.#changed();
   }
 
@@ -183,8 +202,10 @@ export class Controller {
   }
 
   resume(): void {
-    if (this.#translator === unavailable) void this.checkAccount();
-    else this.#queue.resume();
+    if (this.#translator === unavailable) {
+      this.#resumeWhenConnected = true;
+      void this.checkAccount();
+    } else this.#queue.resume();
   }
 
   async retry(captureId: string): Promise<void> {
@@ -201,14 +222,21 @@ export class Controller {
   // Profiles
 
   async createProfile(name: string): Promise<void> {
+    this.#opening += 1;
+    const opening = this.#opening;
     const profile = newProfile(randomUUID(), name);
     await this.#o.store.saveProfile(profile);
     this.#profiles.push(profile);
-    await this.#show(profile);
+    if (opening === this.#opening) await this.#show(profile);
   }
 
   async openProfile(id: string): Promise<void> {
-    this.#profiles = await this.#o.store.listProfiles();
+    this.#opening += 1;
+    const opening = this.#opening;
+    await this.#o.store.finish(); // A fact learned just now may still be on its way to the disk.
+    const profiles = await this.#o.store.listProfiles();
+    if (opening !== this.#opening) return;
+    this.#profiles = profiles;
     const profile = this.#profiles.find((p) => p.id === id);
     if (profile) await this.#show(profile);
   }
@@ -222,10 +250,7 @@ export class Controller {
 
   async deleteProfile(id: string): Promise<void> {
     const wasOpen = this.#queue.profile?.id === id;
-    if (wasOpen) {
-      this.#navigation = new Navigation();
-      this.#queue.close();
-    }
+    if (wasOpen) this.#queue.close();
     await this.#o.store.deleteProfile(id);
     this.#profiles = this.#profiles.filter((profile) => profile.id !== id);
     const [next] = this.#profiles;
@@ -246,9 +271,8 @@ export class Controller {
   }
 
   async #show(profile: Profile): Promise<void> {
-    this.#navigation = new Navigation();
-    await this.#queue.open(profile);
-    if (this.settings.activeProfile !== profile.id) await this.changeSettings({ activeProfile: profile.id });
+    const opened = await this.#queue.open(profile);
+    if (opened && this.settings.activeProfile !== profile.id) await this.changeSettings({ activeProfile: profile.id });
   }
 
   // Settings and account
@@ -318,10 +342,12 @@ export class Controller {
 
   async chooseFolder(choice: FolderChoice): Promise<void> {
     this.#queue.pause("auth");
-    await this.#disconnect();
     this.#account = null;
     this.#usage = null;
-    await this.changeSettings({ configDir: choice, confirmedAccount: null });
+    // Changed before anything is waited for, so a check that is under way notices.
+    const saved = this.changeSettings({ configDir: choice, confirmedAccount: null });
+    await this.#disconnect();
+    await saved;
     await this.checkAccount();
   }
 
@@ -330,6 +356,9 @@ export class Controller {
     if (this.settings.configDir.mode === "unset") return null;
     const claudePath = await this.#o.findClaude(this.settings.claudePath);
     if (!claudePath) return null;
+    this.#loginUntil = this.#o.now() + LOGIN_MS;
+    // The running process still holds the old login, so captures wait for the next check.
+    await this.#disconnect();
     await this.changeSettings({ confirmedAccount: null });
     return this.#o.openLogin({ claudePath, configDir: this.#configDir() });
   }
@@ -342,7 +371,8 @@ export class Controller {
 
   /** Called whenever the app gets the focus. Another check soon after a good one is skipped. */
   async checkAccountAfterFocus(): Promise<void> {
-    if (this.#account?.state === "ready" && this.#o.now() - this.#checkedAt < CHECK_AGAIN_MS) return;
+    const isLoggingIn = this.#o.now() < this.#loginUntil;
+    if (!isLoggingIn && this.#account?.state === "ready" && this.#o.now() - this.#checkedAt < CHECK_AGAIN_MS) return;
     await this.checkAccount();
   }
 
@@ -375,22 +405,33 @@ export class Controller {
       return;
     }
     const email = account.email ?? "unknown";
-    this.#accountChanged = this.settings.confirmedAccount !== null && this.settings.confirmedAccount !== email;
+    // The account that appears after "Log in" is the one the user chose, also if the window had the focus in between.
+    const isNew = this.settings.confirmedAccount !== null && this.settings.confirmedAccount !== email;
+    this.#accountChanged = isNew && this.#o.now() >= this.#loginUntil;
     if (this.#accountChanged) {
       this.#queue.pause("account");
       await this.#disconnect();
       return;
     }
-    if (this.settings.confirmedAccount === null) await this.changeSettings({ confirmedAccount: email });
+    if (isNew) this.#loginUntil = 0;
+    if (this.settings.confirmedAccount !== email) await this.changeSettings({ confirmedAccount: email });
     if (isOutdated()) return;
-    const { status } = this.#queue;
-    const held = status.state === "paused" && (status.reason === "auth" || status.reason === "account");
+    const old = this.#connection;
+    const isOtherLogin = old !== null && (old.email !== email || old.configDir !== configDir);
+    const isHeld = (): boolean => {
+      const { status } = this.#queue;
+      return status.state === "paused" && (status.reason === "auth" || status.reason === "account" || (isOtherLogin && status.reason === "limit"));
+    };
     // After a failed login the running process may still hold the old one, so it is replaced as well.
-    if (this.#translator === unavailable || held) {
+    if (this.#translator === unavailable || isHeld() || isOtherLogin || old?.claudePath !== claudePath || old.model !== model) {
       await this.#disconnect();
+      if (isOutdated()) return;
+      if (isOtherLogin) this.#usage = null;
+      this.#connection = { configDir, claudePath, model, email };
       this.#connect(this.#o.makeTranslator({ claudePath, configDir, model }));
     }
-    if (held) this.#queue.resume();
+    if (isHeld() || this.#resumeWhenConnected) this.#queue.resume();
+    this.#resumeWhenConnected = false;
     this.#changed();
   }
 
@@ -404,6 +445,8 @@ export class Controller {
   }
 
   async #disconnect(): Promise<void> {
+    // A capture under way goes back to waiting, and must not be tried without an account.
+    if (this.#queue.status.state !== "paused") this.#queue.pause("auth");
     const old = this.#translator;
     this.#translator = unavailable;
     this.#queue.useTranslator(unavailable);

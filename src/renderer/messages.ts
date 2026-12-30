@@ -3,6 +3,7 @@ import type { Failure, Usage } from "../shared/types.ts";
 
 export const PROBLEMS: Record<Problem, string> = {
   "no-window": "Choose the game window first.",
+  "window-closed": "The game window was closed.",
   "no-profile": "Create a game profile first.",
   "no-account": "Choose a Claude account first.",
   "no-picture": "No picture came from the game window. Try choosing it again.",

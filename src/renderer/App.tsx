@@ -13,12 +13,17 @@ import { TextPanel } from "./TextPanel.tsx";
 import { useAppState } from "./use-app-state.ts";
 import { WindowPicker } from "./WindowPicker.tsx";
 
-function Notices({ state, onAccount }: { state: AppState; onAccount: () => void }) {
+function Notices({ state, onAccount, onWindow }: { state: AppState; onAccount: () => void; onWindow: () => void }) {
   const pause = pauseText(state);
   const needsAccount = state.queue.state === "paused" && (state.queue.reason === "auth" || state.queue.reason === "account");
   return (
     <>
-      {state.problem ? <p className="notice" role="alert">{PROBLEMS[state.problem]}</p> : null}
+      {state.problem ? (
+        <div className="notice" role="alert">
+          <p>{PROBLEMS[state.problem]}</p>
+          {state.problem === "no-window" || state.problem === "window-closed" ? <button onClick={onWindow}>Choose window</button> : null}
+        </div>
+      ) : null}
       {pause && state.waiting > 0 ? (
         <div className="notice" role="status">
           <p>{pause}</p>
@@ -57,7 +62,7 @@ export function App() {
         ? <CaptureView capture={state.capture} overlay={state.overlay} />
         : <div className="picture empty">{state.streaming ? "Ready to capture" : "Choose the game window to begin"}</div>}
       <ActionBar state={state} />
-      <Notices state={state} onAccount={() => { setAccountOpen(true); }} />
+      <Notices state={state} onAccount={() => { setAccountOpen(true); }} onWindow={() => { void pickWindow(); }} />
       <TextPanel capture={state.capture} />
       <footer>
         <button className="plain" title="Claude account and usage" onClick={() => { setAccountOpen(true); }}>

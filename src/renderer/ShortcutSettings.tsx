@@ -16,6 +16,11 @@ const STATES: Record<ShortcutState, string> = {
   working: "Works",
   failed: "No key press arrived. Another program may be using it.",
 };
+declare global {
+  interface Navigator {
+    readonly keyboard?: { getLayoutMap: () => Promise<ReadonlyMap<string, string>> };
+  }
+}
 const readable = (accelerator: string): string => accelerator.replace("Control", "Ctrl");
 
 function Row({ action, state }: { action: Action; state: AppState }) {
@@ -24,11 +29,13 @@ function Row({ action, state }: { action: Action; state: AppState }) {
   const { accelerator, state: works } = state.shortcuts[action];
   useEffect(() => {
     if (!recording) return undefined;
+    let layout: ReadonlyMap<string, string> | undefined;
+    navigator.keyboard?.getLayoutMap().then((map) => { layout = map; }, () => undefined);
     const listen = (event: KeyboardEvent): void => {
       event.preventDefault();
       event.stopPropagation();
       if (event.code === "Escape") { setRecording(false); return; }
-      const pressed = acceleratorFromKey(event);
+      const pressed = acceleratorFromKey(event, layout);
       if (pressed === null) return;
       setRecording(false);
       const others = ACTIONS.flatMap((other) => (other === action ? [] : (state.shortcuts[other].accelerator ?? [])));

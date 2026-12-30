@@ -67,6 +67,8 @@ games, captures, and the separate Claude login if you choose that one. The whole
 
 **A copy of that folder includes the Claude login.** Don't share it.
 
+Updating or uninstalling an installed copy on Windows leaves that folder in place. Delete it yourself to remove the data.
+
 Without that folder, data is kept in `%APPDATA%\Questglot` on Windows and `~/.config/Questglot` on Linux.
 
 ## Development

@@ -49,6 +49,7 @@ export class Queue {
   #paused: { reason: PauseReason; resumesAt: number | null } | null = null;
   #timer: NodeJS.Timeout | undefined;
   #working = false;
+  #opening = 0;
   #adding: Promise<unknown> = Promise.resolve();
 
   constructor(options: { store: Store; translator: Translator; resize: Resize; now: () => number }) {
@@ -79,16 +80,21 @@ export class Queue {
     this.#listeners.push(listener);
   }
 
-  /** Shows another profile. Captures it left unfinished wait until the user resumes. */
-  async open(profile: Profile): Promise<void> {
+  /** Shows another profile. Captures it left unfinished wait until the user resumes. False when a later choice replaced this one. */
+  async open(profile: Profile): Promise<boolean> {
+    this.#opening += 1;
+    const opening = this.#opening;
     const { captures, damaged } = await this.#store.loadCaptures(profile.id);
+    if (opening !== this.#opening) return false;
     this.#session = { profile, captures, damaged: damaged.length };
     if (this.#paused?.reason === "restart") this.#paused = null;
     if (!this.#paused && captures.some((capture) => capture.state === "waiting")) this.#paused = { reason: "restart", resumesAt: null };
     this.#changed();
+    return true;
   }
 
   close(): void {
+    this.#opening += 1;
     this.#session = null;
     this.#changed();
   }
@@ -115,6 +121,11 @@ export class Queue {
     });
     this.#adding = added.catch(() => undefined);
     return added;
+  }
+
+  /** Waits until the captures handed over so far are saved. */
+  async added(): Promise<void> {
+    await this.#adding;
   }
 
   retry(captureId: string): Promise<void> {
@@ -210,13 +221,14 @@ export class Queue {
     try {
       await this.#save(session, { ...capture, state: "translating", failure: null });
       const translator = this.#translator;
+      const lastLine = this.#before(session, capture).findLast((c) => storyLine(c) !== null)?.id;
       let outcome = await this.#translate(session, capture, translator);
       const isCurrent = (): boolean => session === this.#session && translator === this.#translator;
       if (!outcome.ok && RETRIED.includes(outcome.failure.kind) && isCurrent()) {
         outcome = await this.#translate(session, capture, translator);
       }
       if (session !== this.#session) return;
-      if (outcome.ok) await this.#finish(session, capture, outcome);
+      if (outcome.ok) await this.#finish(session, capture, outcome, lastLine);
       else if (!isCurrent()) await this.#save(session, { ...capture, state: "waiting" });
       else await this.#fail(session, capture, outcome.failure);
     } catch (error) {
@@ -238,9 +250,9 @@ export class Queue {
     return session.captures.slice(0, Math.max(session.captures.findIndex((c) => c.id === capture.id), 0));
   }
 
-  async #finish(session: Session, capture: Capture, { result }: Extract<Outcome, { ok: true }>): Promise<void> {
+  async #finish(session: Session, capture: Capture, { result }: Extract<Outcome, { ok: true }>, lastLine: string | undefined): Promise<void> {
     if (!session.captures.some((c) => c.id === capture.id)) return;
-    if (result.previousCorrection !== null) await this.#correct(session, capture, result.previousCorrection);
+    if (result.previousCorrection !== null) await this.#correct(session, lastLine, result.previousCorrection);
     await this.#save(session, { ...capture, state: "done", result, failure: null });
     const { profile } = session;
     const { facts, dropped } = applyFactChanges(profile.facts, result.factChanges, nextFactId(profile));
@@ -251,9 +263,9 @@ export class Queue {
     }
   }
 
-  /** The correction is about the last story line, which may lie before a menu. */
-  async #correct(session: Session, capture: Capture, translation: string): Promise<void> {
-    const previous = this.#before(session, capture).findLast((c) => storyLine(c) !== null);
+  /** The correction is about the last story line Claude was told, which may lie before a menu and may be deleted by now. */
+  async #correct(session: Session, lastLine: string | undefined, translation: string): Promise<void> {
+    const previous = session.captures.find((c) => c.id === lastLine);
     const [block, ...others] = previous?.result?.blocks ?? [];
     if (!previous?.result || !block || others.length > 0) return;
     await this.#save(session, { ...previous, updated: true, result: { ...previous.result, blocks: [{ ...block, translation }] } });

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { acceleratorFromKey, checkAccelerator } from "./accelerator.ts";
 
 const key = (code: string, mods: { ctrl?: boolean; alt?: boolean; shift?: boolean; meta?: boolean } = {}) =>
-  acceleratorFromKey({ code, ctrlKey: mods.ctrl ?? false, altKey: mods.alt ?? false, shiftKey: mods.shift ?? false, metaKey: mods.meta ?? false });
+  acceleratorFromKey({ code, key: "", ctrlKey: mods.ctrl ?? false, altKey: mods.alt ?? false, shiftKey: mods.shift ?? false, metaKey: mods.meta ?? false });
 
 describe("checkAccelerator", () => {
   test.each([
@@ -35,4 +35,16 @@ test("keys are read by their place on the keyboard, not the character they type"
   expect(key("F9")).toBe("F9");
   expect(key("ControlLeft", { ctrl: true })).toBeNull();
   expect(key("IntlRo", { ctrl: true })).toBeNull();
+});
+
+test("letters follow the keyboard layout", () => {
+  const press = (code: string, typed: string, layout?: ReadonlyMap<string, string>) =>
+    acceleratorFromKey({ code, key: typed, ctrlKey: true, altKey: true, shiftKey: false, metaKey: false }, layout);
+  expect(press("KeyY", "z")).toBe("Control+Alt+Z");
+  expect(press("Semicolon", "m")).toBe("Control+Alt+M");
+  // Ctrl and Alt together can type a symbol, and then only the layout knows the letter.
+  expect(press("KeyY", "«", new Map([["KeyY", "z"]]))).toBe("Control+Alt+Z");
+  expect(press("KeyM", ",", new Map([["KeyM", ","]]))).toBeNull();
+  expect(press("KeyZ", "я", new Map([["KeyZ", "я"]]))).toBe("Control+Alt+Z");
+  expect(press("Digit8", "_")).toBe("Control+Alt+8");
 });

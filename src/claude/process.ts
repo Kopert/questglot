@@ -70,8 +70,11 @@ export class ClaudeProcess {
     if (child && this.#ended === null) {
       child.kill();
       const force = setTimeout(() => { child.kill("SIGKILL"); }, KILL_AFTER_MS);
-      await this.#closed;
+      // "close" waits for everything that holds the output, also programs that Claude Code may have left behind.
+      const limit = new Promise((resolve) => { setTimeout(resolve, KILL_AFTER_MS + 500).unref(); });
+      await Promise.race([this.#closed, limit]);
       clearTimeout(force);
+      this.#end("Claude Code was stopped");
     }
   }
 

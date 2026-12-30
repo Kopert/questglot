@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
@@ -117,4 +117,22 @@ test("nothing that is still being saved brings a deleted profile back", async ()
   await store.saveCapture("p1", capture("1"));
   await store.saveProfile(profile());
   expect(await readdir(join(root, "profiles"))).toEqual([]);
+});
+
+test("files that do not belong to the app are left alone", async () => {
+  await store.saveProfile(profile());
+  await store.addCapture("p1", capture("1"), png);
+  await writeFile(join(root, "profiles", ".directory"), "x");
+  await writeFile(join(root, "profiles", "notes"), "x");
+  await writeFile(join(captures(), "1 (conflicted copy).json"), "x");
+  expect(await store.listProfiles()).toEqual([profile()]);
+  expect((await store.loadCaptures("p1")).captures).toHaveLength(1);
+});
+test.skipIf(process.platform === "win32")("a profile that could not be deleted can still be saved", async () => {
+  await store.saveProfile(profile());
+  await chmod(join(root, "profiles"), 0o555);
+  await expect(store.deleteProfile("p1")).rejects.toThrow("EACCES");
+  await chmod(join(root, "profiles"), 0o755);
+  await store.saveProfile({ ...profile(), name: "Kept" });
+  expect((await store.listProfiles())[0]?.name).toBe("Kept");
 });

@@ -21,6 +21,7 @@ function Content({ capture }: { capture: Capture }) {
       {blocks.map((block, i) => (
         <div key={i} className="block">
           <p className="original">{block.source}</p>
+          {block.speaker && !block.translation.startsWith(block.speaker) ? <p className="speaker">{block.speaker}</p> : null}
           <p className="translation">{block.translation}</p>
         </div>
       ))}
