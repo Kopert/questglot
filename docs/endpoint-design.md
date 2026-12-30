@@ -1,6 +1,6 @@
 # Endpoints as a second translator: design
 
-Status: waiting for the user's approval. Branch: `openai-endpoint`. Extends [design.md](design.md); what is not mentioned here
+Status: approved by the user on 2026-12-30. Build plan: [endpoint-plan.md](endpoint-plan.md). Branch: `openai-endpoint`. Extends [design.md](design.md); what is not mentioned here
 stays as it is. Items marked **(proposed)** were filled in by the agent. Everything else came from the user or was agreed with them.
 
 ## Why
