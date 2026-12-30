@@ -19,7 +19,7 @@ function answer(response: ServerResponse, status: number, body: object): void {
 /** Runs actions for requests from this computer that know the secret, such as from a Stream Deck. */
 export class UrlServer {
   readonly #run: (action: Action) => Promise<ActionReply>;
-  #server: Server | null = null;
+  #server: { http: Server; port: number; secret: string } | null = null;
   #last: Promise<unknown> = Promise.resolve();
 
   constructor(run: (action: Action) => Promise<ActionReply>) {
@@ -42,6 +42,7 @@ export class UrlServer {
   }
 
   async #start(port: number, secret: string): Promise<void> {
+    if (this.#server?.port === port && this.#server.secret === secret) return; // A restart would cut off requests in progress.
     await this.#stop();
     const server = createServer((request, response) => {
       this.#handle(request, response, port, secret).catch(() => { answer(response, 500, { ok: false }); });
@@ -52,11 +53,11 @@ export class UrlServer {
       });
       server.listen(port, "127.0.0.1", resolve);
     });
-    this.#server = server;
+    this.#server = { http: server, port, secret };
   }
 
   async #stop(): Promise<void> {
-    const server = this.#server;
+    const server = this.#server?.http;
     this.#server = null;
     if (!server) return;
     await new Promise<void>((resolve) => {

@@ -84,3 +84,17 @@ test("switching off while it is still starting leaves nothing running", async ()
   await Promise.all([server.start(port, secret), server.stop()]);
   await expect(get(`/${secret}/next`)).rejects.toThrow("ECONNREFUSED");
 });
+test("starting again with the same port and secret leaves requests in progress alone", async () => {
+  let finish = (): void => undefined;
+  const busy = new UrlServer(() => new Promise((resolve) => { finish = () => { resolve({ ok: true }); }; }));
+  await server.stop();
+  await busy.start(port, secret);
+  const answer = get(`/${secret}/view`);
+  await new Promise((resolve) => { setTimeout(resolve, 50); });
+  await busy.start(port, secret);
+  finish();
+  expect((await answer).status).toBe(200);
+  await busy.start(port, "b".repeat(48));
+  expect((await get(`/${secret}/view`)).status).toBe(404);
+  await busy.stop();
+});

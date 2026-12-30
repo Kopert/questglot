@@ -129,8 +129,9 @@ test("the picture shows as soon as it is taken, without the text of the one befo
     // Every picture is hashed before it is handed over, so this holds it back.
     const { subtle } = crypto;
     const digest = subtle.digest.bind(subtle);
+    const released = new Promise<void>((resolve) => { window.addEventListener("go on", () => { resolve(); }, { once: true }); });
     subtle.digest = async (...options) => {
-      await new Promise<void>((resolve) => { window.addEventListener("go on", () => { resolve(); }, { once: true }); });
+      await released;
       return digest(...options);
     };
   });
