@@ -1,0 +1,42 @@
+{
+  "name": "questglot",
+  "productName": "Questglot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Captures a game window and translates it with Claude",
+  "author": "Kopert",
+  "license": "MIT",
+  "type": "module",
+  "main": "build/main/main.js",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "tsc -p . && oxlint --type-aware --deny-warnings .",
+    "test": "vitest run",
+    "build": "vite build --mode main && vite build --mode preload && vite build",
+    "dev": "npm run build && electron .",
+    "dist:linux": "npm run build && electron-builder --linux AppImage --publish never",
+    "dist:win": "npm run build && electron-builder --win portable --x64 --publish never",
+    "e2e": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
