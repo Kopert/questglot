@@ -13,7 +13,8 @@ export interface ContextPayload {
   condenseFacts: boolean;
 }
 
-function storyLine({ state, result }: Capture): RecentLine | null {
+/** The text of a capture that is part of the story, or null for menus, titles and anything without text. */
+export function storyLine({ state, result }: Capture): RecentLine | null {
   if (state !== "done" || !result || result.blocks.length === 0) return null;
   if (result.kind === "menu" || result.kind === "title") return null;
   return {
