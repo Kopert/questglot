@@ -20,6 +20,7 @@ export interface ControllerOptions {
   now: () => number;
   findClaude: (override: string | null) => Promise<string | null>;
   readAccount: (claudePath: string, configDir: string | null) => Promise<AccountStatus>;
+  openLogin: (options: { claudePath: string; configDir: string | null }) => Promise<{ opened: boolean; text: string }>;
   makeTranslator: (options: { claudePath: string; configDir: string | null; model: string }) => Translator;
 }
 
@@ -223,9 +224,13 @@ export class Controller {
     await this.checkAccount();
   }
 
-  /** The user is about to log in through the app, so whichever account appears next is the chosen one. */
-  async expectLogin(): Promise<void> {
+  /** Opens a terminal to log in. The user asked for it, so whichever account appears next is the chosen one. */
+  async login(): Promise<{ opened: boolean; text: string } | null> {
+    if (this.settings.configDir.mode === "unset") return null;
+    const claudePath = await this.#o.findClaude(this.settings.claudePath);
+    if (!claudePath) return null;
     await this.changeSettings({ confirmedAccount: null });
+    return this.#o.openLogin({ claudePath, configDir: this.#configDir() });
   }
 
   async confirmAccount(): Promise<void> {

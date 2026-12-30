@@ -9,6 +9,7 @@ import { WindowCapture } from "./capture.ts";
 import { Controller } from "./controller.ts";
 import { dataFolder } from "./data-folder.ts";
 import { connectWindow } from "./ipc.ts";
+import { openLogin } from "./login.ts";
 
 const data = dataFolder({ appImage: process.env["APPIMAGE"], program: app.getPath("exe"), usual: app.getPath("userData") });
 const isTest = process.env["APP_TEST"] === "1" && !app.isPackaged;
@@ -53,6 +54,7 @@ async function start(): Promise<void> {
     resize: (png, to) => Promise.resolve(nativeImage.createFromBuffer(Buffer.from(png)).resize({ ...to, quality: "best" }).toPNG()),
     findClaude: (override) => findClaude(override, process.env, process.platform),
     readAccount: (claudePath, configDir) => readAccount(claudePath, configDir, process.env),
+    openLogin: (options) => openLogin({ ...options, workDir }),
     makeTranslator: (options) => new ClaudeTranslator({ ...options, workDir, baseEnv: process.env, log: (text) => { console.error(text); } }),
   });
   await controller.load();

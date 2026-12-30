@@ -1,4 +1,4 @@
-import { ipcMain, type BrowserWindow } from "electron";
+import { dialog, ipcMain, shell, type BrowserWindow } from "electron";
 import { z } from "zod";
 import type { Store } from "../core/store.ts";
 import { command, type Command } from "../shared/commands.ts";
@@ -8,11 +8,26 @@ import type { Controller } from "./controller.ts";
 const side = z.int().min(1).max(20_000);
 const frame = z.object({ png: z.instanceof(Uint8Array), width: side, height: side }).nullable();
 
-async function perform(controller: Controller, request: Command): Promise<void> {
+const INSTALL_PAGE = "https://claude.com/claude-code";
+
+async function chooseFolder(window: BrowserWindow, controller: Controller, choice: "own" | "default" | "other"): Promise<void> {
+  if (choice !== "other") { await controller.chooseFolder({ mode: choice }); return; }
+  const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+    title: "Folder for the Claude login", properties: ["openDirectory", "createDirectory", "showHiddenFiles"] });
+  const [path] = filePaths;
+  if (!canceled && path) await controller.chooseFolder({ mode: "folder", path });
+}
+
+async function perform(window: BrowserWindow, controller: Controller, request: Command): Promise<void> {
   switch (request.type) {
     case "run": await controller.run(request.action); break;
     case "resume": controller.resume(); break;
     case "retry": await controller.retry(request.id); break;
+    case "choose-folder": await chooseFolder(window, controller, request.choice); break;
+    case "check-account": await controller.checkAccount(); break;
+    case "confirm-account": await controller.confirmAccount(); break;
+    case "refresh-usage": await controller.refreshUsage(); break;
+    case "open-install-page": await shell.openExternal(INSTALL_PAGE); break;
   }
 }
 
@@ -24,7 +39,8 @@ export function connectWindow(window: BrowserWindow, controller: Controller, cap
       return answer(...args);
     });
   };
-  handle("command", (request) => perform(controller, command.parse(request)));
+  handle("command", (request) => perform(window, controller, command.parse(request)));
+  handle("login", () => controller.login());
   handle("state", () => controller.state);
   handle("image", (id) => {
     const { profile } = controller.state;

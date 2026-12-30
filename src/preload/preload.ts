@@ -5,6 +5,7 @@ import type { Crop } from "../shared/types.ts";
 
 const bridge: Bridge = {
   command: (command) => ipcRenderer.invoke("command", command),
+  login: () => ipcRenderer.invoke("login"),
   state: () => ipcRenderer.invoke("state"),
   onState: (listener) => { ipcRenderer.on("state", (_event, state: AppState) => { listener(state); }); },
   image: (captureId) => ipcRenderer.invoke("image", captureId),

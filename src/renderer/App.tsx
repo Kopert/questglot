@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Source } from "../shared/bridge.ts";
 import type { AppState } from "../shared/state.ts";
+import { AccountPanel, accountText } from "./AccountPanel.tsx";
 import { ActionBar } from "./ActionBar.tsx";
 import { bridge } from "./bridge.ts";
 import { CaptureView } from "./CaptureView.tsx";
@@ -10,35 +11,31 @@ import { TextPanel } from "./TextPanel.tsx";
 import { useAppState } from "./use-app-state.ts";
 import { WindowPicker } from "./WindowPicker.tsx";
 
-function Notices({ state }: { state: AppState }) {
+function Notices({ state, onAccount }: { state: AppState; onAccount: () => void }) {
   const pause = pauseText(state);
+  const needsAccount = state.queue.state === "paused" && (state.queue.reason === "auth" || state.queue.reason === "account");
   return (
     <>
       {state.problem ? <p className="notice" role="alert">{PROBLEMS[state.problem]}</p> : null}
       {pause && state.waiting > 0 ? (
         <div className="notice" role="status">
           <p>{pause}</p>
-          <button onClick={() => { void bridge.command({ type: "resume" }); }}>Resume</button>
+          {needsAccount
+            ? <button onClick={onAccount}>Account</button>
+            : <button onClick={() => { void bridge.command({ type: "resume" }); }}>Resume</button>}
         </div>
       ) : null}
     </>
   );
 }
 
-function accountText({ account }: AppState): string {
-  switch (account?.state) {
-    case "ready": return account.email ?? "Logged in";
-    case "loggedOut": return "Not logged in";
-    case "noClaude": return "Claude Code not found";
-    case "unknown": return "Account unknown";
-    case undefined: return "No account chosen";
-  }
-}
-
 export function App() {
   const state = useAppState();
   const [sources, setSources] = useState<Source[] | null>(null);
+  const [accountOpen, setAccountOpen] = useState<boolean | null>(null);
   if (!state) return null;
+  // On the first start the panel is open, and stays open after the choice to show what came of it.
+  if (accountOpen === null) setAccountOpen(state.folder.mode === "unset");
   const pickWindow = async (): Promise<void> => {
     const list = await bridge.sources();
     if (list) setSources(list);
@@ -50,16 +47,19 @@ export function App() {
         <span className="profile">{state.profile?.name ?? "No game profile"}</span>
         <button className={state.streaming ? "" : "primary"} onClick={() => { void pickWindow(); }}>Window…</button>
       </header>
+      {accountOpen ? <AccountPanel state={state} onClose={() => { setAccountOpen(false); }} /> : null}
       {sources ? <WindowPicker sources={sources} onClose={() => { setSources(null); }} /> : null}
       {state.capture
         ? <CaptureView capture={state.capture} overlay={state.overlay} />
         : <div className="picture empty">{state.streaming ? "Ready to capture" : "Choose the game window to begin"}</div>}
       <ActionBar state={state} />
-      <Notices state={state} />
+      <Notices state={state} onAccount={() => { setAccountOpen(true); }} />
       <TextPanel capture={state.capture} />
       <footer>
-        <span>{usageText(state.usage)}</span>
-        <span className="account">{accountText(state)}</span>
+        <button className="plain" title="Claude account and usage" onClick={() => { setAccountOpen(true); }}>
+          <span>{usageText(state.usage)}</span>
+          <span className="account">{accountText(state)}</span>
+        </button>
       </footer>
     </main>
   );

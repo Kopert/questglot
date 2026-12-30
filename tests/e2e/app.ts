@@ -15,6 +15,8 @@ const electronPath: unknown = createRequire(import.meta.url)("electron");
 export class App {
   readonly data: string;
   readonly #open: ElectronApplication[] = [];
+  /** Extra environment for the next launch. */
+  env: Record<string, string> = {};
 
   constructor(data: string) {
     this.data = data;
@@ -28,7 +30,7 @@ export class App {
     const env = Object.fromEntries(Object.entries(process.env).flatMap(([k, v]) => (v === undefined ? [] : [[k, v]])));
     return {
       args: [project, `--user-data-dir=${this.data}`, "--ozone-platform=x11"],
-      env: { ...env, APP_TEST: "1", FAKE_CLAUDE: join(this.data, "fake-mode"), FAKE_CLAUDE_LOG: join(this.data, "fake-log") },
+      env: { ...env, APP_TEST: "1", FAKE_CLAUDE: join(this.data, "fake-mode"), FAKE_CLAUDE_LOG: join(this.data, "fake-log"), ...this.env },
     };
   }
 
@@ -75,6 +77,17 @@ export class App {
       child.on("error", reject);
       child.on("exit", resolve);
     });
+  }
+
+  /** Answers the next folder dialog, since tests cannot click in it. */
+  async pickFolder(path: string): Promise<void> {
+    await this.electron.evaluate(({ dialog }, folder) => {
+      dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [folder] });
+    }, path);
+  }
+
+  async focus(): Promise<void> {
+    await this.electron.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]?.emit("focus"); });
   }
 
   async chooseWindow(page: Page): Promise<void> {

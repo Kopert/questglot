@@ -18,6 +18,8 @@ export interface GrabbedFrame {
 /** What the preload script offers the window. */
 export interface Bridge {
   command(command: Command): Promise<void>;
+  /** Opens a terminal to log in. Null when Claude Code was not found. */
+  login(): Promise<{ opened: boolean; text: string } | null>;
   state(): Promise<AppState>;
   onState(listener: (state: AppState) => void): void;
   image(captureId: string): Promise<Uint8Array>;

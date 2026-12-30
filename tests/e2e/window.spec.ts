@@ -36,8 +36,11 @@ test("View changes the picture and leaves the text", async ({ app }) => {
   await expect(overlay).toContainText("My daughter…");
   await expect(text(page)).toContainText("My daughter…");
   await expect(text(page)).toContainText("村長「娘が…」");
-  await overlay.hover();
-  await expect(overlay).toHaveCSS("opacity", "0");
+  // The test windows share one pointer, so another one opening can end the hover.
+  await expect(async () => {
+    await overlay.hover();
+    await expect(overlay).toHaveCSS("opacity", "0", { timeout: 500 });
+  }).toPass();
 });
 test("waiting captures are counted and the newest is shown", async ({ app }) => {
   const page = await open(app, "hang");

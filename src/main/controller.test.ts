@@ -20,6 +20,7 @@ function make(): Controller {
   return new Controller({
     store, dataFolder: root, grab, resize: (png) => Promise.resolve(png), now: () => 1_800_000_000_000,
     findClaude: () => Promise.resolve("/bin/claude"), readAccount: () => Promise.resolve(account),
+    openLogin: () => Promise.resolve({ opened: true, text: "claude" }),
     makeTranslator: ({ configDir, model }) => {
       const translator = new FakeTranslator();
       const stop = vi.spyOn(translator, "stop");
@@ -178,7 +179,7 @@ describe("account", () => {
     await controller.chooseFolder({ mode: "folder", path: "/other" });
     expect(controller.state.accountChanged).toBe(false);
     account = ready("c@example.com");
-    await controller.expectLogin();
+    expect(await controller.login()).toEqual({ opened: true, text: "claude" });
     await controller.checkAccount();
     expect(controller.state.accountChanged).toBe(false);
   });
