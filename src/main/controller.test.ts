@@ -14,11 +14,12 @@ let account: AccountStatus;
 let translators: { configDir: string | null; model: string; translator: FakeTranslator; stop: ReturnType<typeof vi.fn> }[];
 let frames: number;
 let controller: Controller;
+const urls = { start: vi.fn((_port: number, _secret: string) => Promise.resolve()), stop: vi.fn(() => Promise.resolve()) };
 const grab = vi.fn(async (_crop: Crop): Promise<Frame | null> => { frames += 1; return { png: new Uint8Array([frames]), width: 640, height: 480 }; });
 
 function make(): Controller {
   return new Controller({
-    store, dataFolder: root, grab, resize: (png) => Promise.resolve(png), now: () => 1_800_000_000_000,
+    store, dataFolder: root, grab, urls, resize: (png) => Promise.resolve(png), now: () => 1_800_000_000_000,
     findClaude: () => Promise.resolve("/bin/claude"), readAccount: () => Promise.resolve(account),
     openLogin: () => Promise.resolve({ opened: true, text: "claude" }),
     makeTranslator: ({ configDir, model }) => {
@@ -36,6 +37,8 @@ beforeEach(async () => {
   translators = [];
   frames = 0;
   grab.mockClear();
+  urls.start.mockClear();
+  urls.stop.mockClear();
   controller = make();
   await controller.start();
 });
@@ -132,6 +135,37 @@ describe("looking at captures", () => {
     await again.start();
     expect(again.state).toMatchObject({ profile: { id: first }, count: 1 });
     await again.stop();
+  });
+});
+
+describe("URLs", () => {
+  test("are off until switched on, and start again with the app", async () => {
+    expect(urls.start).not.toHaveBeenCalled();
+    const { secret } = controller.settings.urls;
+    await controller.changeUrls({ enabled: true });
+    expect(urls.start).toHaveBeenCalledWith(4817, secret);
+    expect(controller.state.urls).toEqual({ enabled: true, port: 4817, secret, error: null });
+    const again = make();
+    await again.start();
+    expect(urls.start).toHaveBeenCalledTimes(2);
+    await again.stop();
+    await controller.changeUrls({ enabled: false });
+    expect(urls.stop).toHaveBeenCalled();
+  });
+  test("get a new secret on request", async () => {
+    await controller.changeUrls({ enabled: true });
+    const { secret } = controller.settings.urls;
+    await controller.changeUrls({ secret: "new" });
+    expect(controller.settings.urls.secret).not.toBe(secret);
+    expect(controller.settings.urls.secret.length).toBeGreaterThanOrEqual(32);
+    expect(urls.start).toHaveBeenLastCalledWith(4817, controller.settings.urls.secret);
+  });
+  test("that cannot start say why", async () => {
+    urls.start.mockRejectedValueOnce(new Error("Port 4817 is already in use"));
+    await controller.changeUrls({ enabled: true });
+    expect(controller.state.urls.error).toBe("Port 4817 is already in use");
+    await controller.changeUrls({ port: 4818 });
+    expect(controller.state.urls).toMatchObject({ port: 4818, error: null });
   });
 });
 

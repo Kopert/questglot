@@ -24,5 +24,7 @@ export interface AppState {
   usage: Usage | null;
   streaming: boolean;
   onTop: boolean;
+  /** `error` says why the URLs are on but do not work. */
+  urls: { enabled: boolean; port: number; secret: string; error: string | null };
   problem: Problem | null;
 }

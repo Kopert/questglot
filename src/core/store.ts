@@ -68,13 +68,15 @@ const captureSchema: z.ZodType<Capture> = z.object({
   updated: z.boolean(),
 });
 
+export const newSecret = (): string => randomBytes(24).toString("hex");
+
 const freshSettings = (): Settings => ({
   configDir: { mode: "unset" },
   confirmedAccount: null,
   claudePath: null,
   model: "sonnet",
   shortcuts: { capture: null, previous: null, next: null, view: null },
-  urls: { enabled: false, port: 4817, secret: randomBytes(24).toString("hex") },
+  urls: { enabled: false, port: 4817, secret: newSecret() },
   onTop: false,
   overlay: false,
   activeProfile: null,

@@ -10,6 +10,7 @@ import { Controller } from "./controller.ts";
 import { dataFolder } from "./data-folder.ts";
 import { connectWindow } from "./ipc.ts";
 import { openLogin } from "./login.ts";
+import { UrlServer } from "./url-server.ts";
 
 const data = dataFolder({ appImage: process.env["APPIMAGE"], program: app.getPath("exe"), usual: app.getPath("userData") });
 const isTest = process.env["APP_TEST"] === "1" && !app.isPackaged;
@@ -48,7 +49,8 @@ async function start(): Promise<void> {
   const store = new Store(data);
   const workDir = join(data, "empty");
   mkdirSync(workDir, { recursive: true });
-  const controller = new Controller({
+  const controller: Controller = new Controller({
+    urls: new UrlServer((action) => controller.run(action)),
     store, dataFolder: data, now: Date.now,
     grab: (crop) => capture.grab(crop),
     resize: (png, to) => Promise.resolve(nativeImage.createFromBuffer(Buffer.from(png)).resize({ ...to, quality: "best" }).toPNG()),

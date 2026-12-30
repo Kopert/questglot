@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Translator } from "../claude/translator.ts";
 import { Navigation } from "../core/navigation.ts";
 import { Queue, type Resize } from "../core/queue.ts";
-import { newProfile, type Settings, type Store } from "../core/store.ts";
+import { newProfile, newSecret, type Settings, type Store } from "../core/store.ts";
 import type { ActionReply, AppState, FolderChoice, Problem } from "../shared/state.ts";
 import type { AccountStatus, Action, Crop, Profile, Usage } from "../shared/types.ts";
 
@@ -17,6 +17,7 @@ export interface ControllerOptions {
   dataFolder: string;
   grab: (crop: Crop) => Promise<Frame | null>;
   resize: Resize;
+  urls: { start: (port: number, secret: string) => Promise<void>; stop: () => Promise<void> };
   now: () => number;
   findClaude: (override: string | null) => Promise<string | null>;
   readAccount: (claudePath: string, configDir: string | null) => Promise<AccountStatus>;
@@ -46,6 +47,7 @@ export class Controller {
   #accountChanged = false;
   #checkedAt = 0;
   #usage: Usage | null = null;
+  #urlError: string | null = null;
   #streaming = false;
   #problem: Problem | null = null;
   #lastCapture: Promise<unknown> = Promise.resolve();
@@ -82,6 +84,7 @@ export class Controller {
       usage: this.#usage,
       streaming: this.#streaming,
       onTop: this.settings.onTop,
+      urls: { ...this.settings.urls, error: this.#urlError },
       problem: this.#problem,
     };
   }
@@ -101,10 +104,12 @@ export class Controller {
     this.#profiles = await this.#o.store.listProfiles();
     const active = this.#profiles.find((profile) => profile.id === this.settings.activeProfile) ?? this.#profiles[0];
     if (active) await this.#show(active);
+    if (this.settings.urls.enabled) await this.#applyUrls();
   }
 
   async stop(): Promise<void> {
     this.#queue.close();
+    await this.#o.urls.stop();
     await this.#translator.stop();
   }
 
@@ -213,6 +218,25 @@ export class Controller {
       await this.#disconnect();
       await this.checkAccount();
     }
+  }
+
+  /** `secret: "new"` replaces the secret, so URLs handed out before stop working. */
+  async changeUrls(change: { enabled?: boolean; port?: number; secret?: "new" }): Promise<void> {
+    const { enabled, port, secret } = this.settings.urls;
+    await this.changeSettings({ urls: { enabled: change.enabled ?? enabled, port: change.port ?? port, secret: change.secret ? newSecret() : secret } });
+    await this.#applyUrls();
+  }
+
+  async #applyUrls(): Promise<void> {
+    const { enabled, port, secret } = this.settings.urls;
+    this.#urlError = null;
+    try {
+      if (enabled) await this.#o.urls.start(port, secret);
+      else await this.#o.urls.stop();
+    } catch (error) {
+      this.#urlError = error instanceof Error ? error.message : String(error);
+    }
+    this.#changed();
   }
 
   async chooseFolder(choice: FolderChoice): Promise<void> {
