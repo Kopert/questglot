@@ -42,7 +42,8 @@ export class App {
 
   /** Skips the first-start choices: the stand-in is "installed", a folder is chosen and there is one profile. */
   async prepare(change: Partial<Settings> = {}): Promise<void> {
-    await this.store.saveProfile(newProfile("p1", "Test game"));
+    // The app captures its own tall window, so this cuts out a part shaped like a game.
+    await this.store.saveProfile({ ...newProfile("p1", "Test game"), crop: { top: 0, right: 0, bottom: 580, left: 0 } });
     await this.settings({ configDir: { mode: "own" }, activeProfile: "p1", ...change });
   }
 

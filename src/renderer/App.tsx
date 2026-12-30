@@ -1,20 +1,39 @@
 import { useState } from "react";
 import type { Source } from "../shared/bridge.ts";
-import type { Problem } from "../shared/state.ts";
-import type { Action } from "../shared/types.ts";
+import type { AppState } from "../shared/state.ts";
+import { ActionBar } from "./ActionBar.tsx";
 import { bridge } from "./bridge.ts";
+import { CaptureView } from "./CaptureView.tsx";
+import { pauseText, PROBLEMS, usageText } from "./messages.ts";
 import { startStream } from "./stream.ts";
+import { TextPanel } from "./TextPanel.tsx";
 import { useAppState } from "./use-app-state.ts";
 import { WindowPicker } from "./WindowPicker.tsx";
 
-const PROBLEMS: Record<Problem, string> = {
-  "no-window": "Choose the game window first",
-  "no-profile": "Create a game profile first",
-  "no-account": "Choose a Claude account first",
-  "no-picture": "No picture came from the game window. Try choosing it again.",
-  "save-failed": "The capture could not be saved. Is the disk full?",
-};
-const run = (action: Action): void => { void bridge.command({ type: "run", action }); };
+function Notices({ state }: { state: AppState }) {
+  const pause = pauseText(state);
+  return (
+    <>
+      {state.problem ? <p className="notice" role="alert">{PROBLEMS[state.problem]}</p> : null}
+      {pause && state.waiting > 0 ? (
+        <div className="notice" role="status">
+          <p>{pause}</p>
+          <button onClick={() => { void bridge.command({ type: "resume" }); }}>Resume</button>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function accountText({ account }: AppState): string {
+  switch (account?.state) {
+    case "ready": return account.email ?? "Logged in";
+    case "loggedOut": return "Not logged in";
+    case "noClaude": return "Claude Code not found";
+    case "unknown": return "Account unknown";
+    case undefined: return "No account chosen";
+  }
+}
 
 export function App() {
   const state = useAppState();
@@ -27,14 +46,21 @@ export function App() {
   };
   return (
     <main>
-      <button onClick={() => { void pickWindow(); }}>Window…</button>
+      <header>
+        <span className="profile">{state.profile?.name ?? "No game profile"}</span>
+        <button className={state.streaming ? "" : "primary"} onClick={() => { void pickWindow(); }}>Window…</button>
+      </header>
       {sources ? <WindowPicker sources={sources} onClose={() => { setSources(null); }} /> : null}
-      <button onClick={() => { run("previous"); }}>Previous</button>
-      <button onClick={() => { run("capture"); }}>Capture</button>
-      <button onClick={() => { run("next"); }}>Next</button>
-      <button aria-pressed={state.overlay} onClick={() => { run("view"); }}>View</button>
-      {state.problem ? <p role="alert">{PROBLEMS[state.problem]}</p> : null}
-      {state.capture?.result?.blocks.map((block, i) => <div key={i}><p>{block.source}</p><p>{block.translation}</p></div>)}
+      {state.capture
+        ? <CaptureView capture={state.capture} overlay={state.overlay} />
+        : <div className="picture empty">{state.streaming ? "Ready to capture" : "Choose the game window to begin"}</div>}
+      <ActionBar state={state} />
+      <Notices state={state} />
+      <TextPanel capture={state.capture} />
+      <footer>
+        <span>{usageText(state.usage)}</span>
+        <span className="account">{accountText(state)}</span>
+      </footer>
     </main>
   );
 }

@@ -8,7 +8,8 @@
     "typescript/no-explicit-any": "error",
     "typescript/no-non-null-assertion": "error",
     "react/react-in-jsx-scope": "off",
-    "unicorn/consistent-function-scoping": "off"
+    "unicorn/consistent-function-scoping": "off",
+    "typescript/consistent-return": "off"
   },
   "ignorePatterns": ["build", "dist", "node_modules", ".superpowers"]
 }

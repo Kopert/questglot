@@ -52,6 +52,8 @@ if (args[0] === "auth") {
       case "no-usage": finish(answer); break;
       case "odd-usage": send({ type: "rate_limit_event", rate_limit_info: "?" }); finish(answer); break;
       case "no-text": finish(JSON.stringify({ kind: "other", blocks: [], previousCorrection: null, factChanges: [], note: null })); break;
+      case "html": finish(answer.replace("Chief: ", "<b>x</b> ")); break;
+      case "corrects": finish(JSON.stringify({ ...JSON.parse(answer), previousCorrection: "The corrected line" })); break;
       case "slow": setTimeout(() => { finish(answer); }, 700); break;
       default: usage("allowed_warning", 0.21, 0.43); finish(answer);
     }
