@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { fact } from "../../tests/support/samples.ts";
-import { applyFactChanges, canLock } from "./facts.ts";
+import { applyFactChanges, canLock, withUserFact } from "./facts.ts";
 
 const newId = (): string => "new";
 const many = (count: number, locked = false) => Array.from({ length: count }, (_, i) => fact(String(i), `Fact ${String(i)}`, locked));
@@ -37,6 +37,24 @@ describe("applyFactChanges", () => {
     const facts = [fact("a", "Known")];
     expect(applyFactChanges(facts, [{ op: "replace", id: "z", text: "x" }, { op: "remove", id: "z" }, { op: "add", text: " \n" },
       { op: "replace", id: "a", text: "" }, { op: "add", text: "Known" }], newId)).toEqual({ facts, dropped: 0 });
+  });
+});
+
+describe("withUserFact", () => {
+  test("adds a locked fact, and locks one that was edited", () => {
+    expect(withUserFact([fact("a")], { id: "b", text: " Mine " })).toEqual([fact("a"), fact("b", "Mine", true)]);
+    expect(withUserFact([fact("a"), fact("b")], { id: "a", text: "Edited" })).toEqual([fact("a", "Edited", true), fact("b")]);
+  });
+  test("lets Claude's oldest facts make room", () => {
+    const changed = withUserFact(many(30), { id: "u", text: "Mine" });
+    expect(changed).toHaveLength(30);
+    expect(changed?.[0]?.id).toBe("1");
+    expect(changed?.at(-1)).toEqual(fact("u", "Mine", true));
+  });
+  test("refuses blank text and what the user's own facts leave no room for", () => {
+    expect(withUserFact([], { id: "u", text: "  " })).toBeNull();
+    expect(withUserFact(many(30, true), { id: "u", text: "Mine" })).toBeNull();
+    expect(withUserFact([], { id: "u", text: "x".repeat(2001) })).toBeNull();
   });
 });
 

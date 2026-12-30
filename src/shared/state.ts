@@ -1,11 +1,20 @@
 import type { QueueStatus } from "../core/queue.ts";
-import type { AccountStatus, Capture, Profile, Usage } from "./types.ts";
+import type { AccountStatus, Action, Capture, Profile, Usage } from "./types.ts";
 
 export type Problem = "no-window" | "no-profile" | "no-account" | "no-picture" | "save-failed";
 export type ActionReply = { ok: true } | { ok: false; reason: Problem };
 
 /** Where Claude Code keeps the login. `own` is the app's separate folder, `default` the computer's own account. */
 export type FolderChoice = { mode: "own" } | { mode: "default" } | { mode: "folder"; path: string };
+
+export interface System {
+  platform: NodeJS.Platform;
+  wayland: boolean;
+  kde: boolean;
+}
+
+/** `waiting` for its first press; `working` only after one. */
+export type ShortcutState = "unset" | "waiting" | "working" | "failed";
 
 /** Everything the window shows. `capture` is the one on screen, `index` its place among `count`. */
 export interface AppState {
@@ -24,6 +33,11 @@ export interface AppState {
   usage: Usage | null;
   streaming: boolean;
   onTop: boolean;
+  onTopPossible: boolean;
+  shortcuts: Record<Action, { accelerator: string | null; state: ShortcutState }>;
+  model: string;
+  claudePath: string | null;
+  system: System;
   /** `error` says why the URLs are on but do not work. */
   urls: { enabled: boolean; port: number; secret: string; error: string | null };
   problem: Problem | null;

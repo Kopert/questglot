@@ -31,6 +31,19 @@ export function applyFactChanges(
   return { facts: current, dropped };
 }
 
+/** Adds or edits a fact for the user and locks it. Null when it is blank or the user's own facts leave no room for it. */
+export function withUserFact(facts: readonly Fact[], change: { id: string; text: string }): Fact[] | null {
+  const fact: Fact = { id: change.id, text: tidy(change.text), locked: true };
+  if (fact.text === "") return null;
+  let next = facts.some((f) => f.id === fact.id) ? facts.map((f) => (f.id === fact.id ? fact : f)) : [...facts, fact];
+  if (!canLock(next)) return null;
+  while (!fits(next)) {
+    const oldest = next.findIndex((f) => !f.locked);
+    next = next.toSpliced(oldest, 1);
+  }
+  return next;
+}
+
 /** Locked facts are always sent, so on their own they have to stay within the limits. */
 export function canLock(facts: readonly Fact[]): boolean {
   return fits(facts.filter((fact) => fact.locked));

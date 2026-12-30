@@ -1,4 +1,4 @@
-import { app, BrowserWindow, nativeImage, session } from "electron";
+import { app, BrowserWindow, globalShortcut, nativeImage, session } from "electron";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { findClaude, readAccount } from "../claude/account.ts";
@@ -10,16 +10,27 @@ import { Controller } from "./controller.ts";
 import { dataFolder } from "./data-folder.ts";
 import { connectWindow } from "./ipc.ts";
 import { openLogin } from "./login.ts";
+import { detectDesktop } from "./platform/desktop.ts";
+import { removeLeftoverShortcuts, writeDesktopEntry } from "./platform/kde.ts";
+import { canStayOnTop, setOnTop } from "./platform/on-top.ts";
+import { Shortcuts } from "./shortcuts.ts";
 import { UrlServer } from "./url-server.ts";
 
 const data = dataFolder({ appImage: process.env["APPIMAGE"], program: app.getPath("exe"), usual: app.getPath("userData") });
 const isTest = process.env["APP_TEST"] === "1" && !app.isPackaged;
-const usesWayland = process.platform === "linux" && process.env["XDG_SESSION_TYPE"] === "wayland" && app.commandLine.getSwitchValue("ozone-platform") !== "x11";
+const desktop = detectDesktop(process.platform, process.env, app.commandLine.getSwitchValue("ozone-platform"));
 
 app.setPath("userData", data);
 app.setName(APP_NAME);
 if (process.platform === "win32") app.setAppUserModelId(APP_ID);
 if (process.platform === "linux") app.setDesktopName(DESKTOP_ENTRY);
+if (desktop.kde && app.isPackaged) {
+  try {
+    writeDesktopEntry(process.env["APPIMAGE"] ?? app.getPath("exe"), process.env);
+  } catch (error) {
+    console.error("The desktop entry could not be written, so shortcuts may not work:", error);
+  }
+}
 
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
@@ -45,11 +56,23 @@ async function start(): Promise<void> {
   });
 
   session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) => { answer(permission === "display-capture"); });
-  const capture = new WindowCapture(window, session.defaultSession, { ownList: !usesWayland, test: isTest });
+  const capture = new WindowCapture(window, session.defaultSession, { ownList: !desktop.wayland, test: isTest });
   const store = new Store(data);
   const workDir = join(data, "empty");
   mkdirSync(workDir, { recursive: true });
+  const cleanUp = async (): Promise<void> => {
+    if (desktop.kde && desktop.wayland) await removeLeftoverShortcuts().catch(() => undefined);
+  };
+  const shortcuts = new Shortcuts({
+    register: (accelerator, listener) => globalShortcut.register(accelerator, listener),
+    unregister: (accelerator) => { globalShortcut.unregister(accelerator); },
+    run: (action) => { void controller.run(action); },
+    onChange: () => { controller.shortcutsChanged(); },
+    cleanUp,
+  });
   const controller: Controller = new Controller({
+    shortcuts, system: { platform: process.platform, ...desktop },
+    onTopPossible: canStayOnTop(desktop), setOnTop: (on) => setOnTop(window, on, desktop),
     urls: new UrlServer((action) => controller.run(action)),
     store, dataFolder: data, now: Date.now,
     grab: (crop) => capture.grab(crop),
@@ -60,7 +83,7 @@ async function start(): Promise<void> {
     makeTranslator: (options) => new ClaudeTranslator({ ...options, workDir, baseEnv: process.env, log: (text) => { console.error(text); } }),
   });
   await controller.load();
-  connectWindow(window, controller, capture, store);
+  connectWindow({ window, controller, capture, store, cleanUp });
   window.on("focus", () => { void controller.checkAccountAfterFocus(); });
 
   let stopped = false;
@@ -68,10 +91,12 @@ async function start(): Promise<void> {
     if (stopped) return;
     event.preventDefault();
     stopped = true;
+    globalShortcut.unregisterAll();
     void controller.stop().finally(() => { app.quit(); });
   });
 
   await window.loadFile(join(import.meta.dirname, "../renderer/index.html"));
+  await controller.windowReady();
   await controller.checkAccount();
 }
 

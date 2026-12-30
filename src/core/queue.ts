@@ -30,7 +30,7 @@ function nextId(now: number, last: string | undefined): string {
   return `${String(stamp).padStart(14, "0")}-${String(sequence).padStart(4, "0")}`;
 }
 
-function nextFactId(profile: Profile): () => string {
+export function nextFactId(profile: Profile): () => string {
   let highest = Math.max(0, ...profile.facts.map((fact) => Number(/^f(\d+)$/.exec(fact.id)?.[1] ?? 0)));
   return () => {
     highest += 1;

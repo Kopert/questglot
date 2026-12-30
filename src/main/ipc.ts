@@ -8,6 +8,15 @@ import type { Controller } from "./controller.ts";
 const side = z.int().min(1).max(20_000);
 const frame = z.object({ png: z.instanceof(Uint8Array), width: side, height: side }).nullable();
 
+interface Connection {
+  window: BrowserWindow;
+  controller: Controller;
+  capture: WindowCapture;
+  store: Store;
+  /** Removes shortcuts that the system kept although they are not used any more. */
+  cleanUp: () => Promise<void>;
+}
+
 const INSTALL_PAGE = "https://claude.com/claude-code";
 
 async function chooseFolder(window: BrowserWindow, controller: Controller, choice: "own" | "default" | "other"): Promise<void> {
@@ -18,7 +27,7 @@ async function chooseFolder(window: BrowserWindow, controller: Controller, choic
   if (!canceled && path) await controller.chooseFolder({ mode: "folder", path });
 }
 
-async function perform(window: BrowserWindow, controller: Controller, request: Command): Promise<void> {
+async function perform({ window, controller, cleanUp }: Pick<Connection, "window" | "controller" | "cleanUp">, request: Command): Promise<void> {
   switch (request.type) {
     case "run": await controller.run(request.action); break;
     case "resume": controller.resume(); break;
@@ -27,19 +36,25 @@ async function perform(window: BrowserWindow, controller: Controller, request: C
     case "check-account": await controller.checkAccount(); break;
     case "confirm-account": await controller.confirmAccount(); break;
     case "refresh-usage": await controller.refreshUsage(); break;
+    case "set-on-top": await controller.setOnTop(request.on); break;
+    case "set-shortcut": await controller.setShortcut(request.action, request.accelerator); break;
+    case "remove-leftover-shortcuts": await cleanUp(); break;
+    case "change-urls": await controller.changeUrls({
+      ...(request.enabled === undefined ? {} : { enabled: request.enabled }), ...(request.port === undefined ? {} : { port: request.port }),
+      ...(request.newSecret ? { secret: "new" as const } : {}) }); break;
     case "open-install-page": await shell.openExternal(INSTALL_PAGE); break;
   }
 }
 
 /** Connects the window to the app. Whatever arrives from the page is checked first. */
-export function connectWindow(window: BrowserWindow, controller: Controller, capture: WindowCapture, store: Store): void {
+export function connectWindow({ window, controller, capture, store, cleanUp }: Connection): void {
   const handle = (channel: string, answer: (...args: unknown[]) => unknown): void => {
     ipcMain.handle(channel, (event, ...args: unknown[]) => {
       if (event.sender !== window.webContents) throw new Error("Unknown sender");
       return answer(...args);
     });
   };
-  handle("command", (request) => perform(window, controller, command.parse(request)));
+  handle("command", (request) => perform({ window, controller, cleanUp }, command.parse(request)));
   handle("login", () => controller.login());
   handle("state", () => controller.state);
   handle("image", (id) => {

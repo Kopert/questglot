@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { Translator } from "../claude/translator.ts";
+import { withUserFact } from "../core/facts.ts";
 import { Navigation } from "../core/navigation.ts";
-import { Queue, type Resize } from "../core/queue.ts";
+import { nextFactId, Queue, type Resize } from "../core/queue.ts";
 import { newProfile, newSecret, type Settings, type Store } from "../core/store.ts";
-import type { ActionReply, AppState, FolderChoice, Problem } from "../shared/state.ts";
+import { checkAccelerator } from "../shared/accelerator.ts";
+import type { ActionReply, AppState, FolderChoice, Problem, ShortcutState, System } from "../shared/state.ts";
 import type { AccountStatus, Action, Crop, Profile, Usage } from "../shared/types.ts";
 
 export interface Frame {
@@ -19,6 +21,14 @@ export interface ControllerOptions {
   resize: Resize;
   urls: { start: (port: number, secret: string) => Promise<void>; stop: () => Promise<void> };
   now: () => number;
+  system: System;
+  shortcuts: {
+    readonly states: Readonly<Record<Action, ShortcutState>>;
+    load: (keys: Settings["shortcuts"]) => void;
+    set: (action: Action, accelerator: string | null) => void;
+  };
+  onTopPossible: boolean;
+  setOnTop: (on: boolean) => Promise<"applied" | "unsupported">;
   findClaude: (override: string | null) => Promise<string | null>;
   readAccount: (claudePath: string, configDir: string | null) => Promise<AccountStatus>;
   openLogin: (options: { claudePath: string; configDir: string | null }) => Promise<{ opened: boolean; text: string }>;
@@ -48,6 +58,7 @@ export class Controller {
   #checkedAt = 0;
   #usage: Usage | null = null;
   #urlError: string | null = null;
+  #onTopPossible: boolean;
   #streaming = false;
   #problem: Problem | null = null;
   #lastCapture: Promise<unknown> = Promise.resolve();
@@ -55,6 +66,7 @@ export class Controller {
 
   constructor(options: ControllerOptions) {
     this.#o = options;
+    this.#onTopPossible = options.onTopPossible;
     const { store, resize, now } = options;
     this.#queue = new Queue({ store, translator: unavailable, resize, now });
     this.#queue.onChange(() => {
@@ -84,6 +96,11 @@ export class Controller {
       usage: this.#usage,
       streaming: this.#streaming,
       onTop: this.settings.onTop,
+      onTopPossible: this.#onTopPossible,
+      shortcuts: this.#shortcutStates(),
+      model: this.settings.model,
+      claudePath: this.settings.claudePath,
+      system: this.#o.system,
       urls: { ...this.settings.urls, error: this.#urlError },
       problem: this.#problem,
     };
@@ -104,6 +121,7 @@ export class Controller {
     this.#profiles = await this.#o.store.listProfiles();
     const active = this.#profiles.find((profile) => profile.id === this.settings.activeProfile) ?? this.#profiles[0];
     if (active) await this.#show(active);
+    this.#o.shortcuts.load(this.settings.shortcuts);
     if (this.settings.urls.enabled) await this.#applyUrls();
   }
 
@@ -201,6 +219,31 @@ export class Controller {
     this.#changed();
   }
 
+  async deleteProfile(id: string): Promise<void> {
+    const wasOpen = this.#queue.profile?.id === id;
+    if (wasOpen) {
+      this.#navigation = new Navigation();
+      this.#queue.close();
+    }
+    await this.#o.store.deleteProfile(id);
+    this.#profiles = this.#profiles.filter((profile) => profile.id !== id);
+    const [next] = this.#profiles;
+    if (wasOpen && next) await this.openProfile(next.id);
+    this.#changed();
+  }
+
+  /** Adds a fact when `id` is null. A fact that does not fit is not saved; the window explains this beforehand. */
+  async saveFact(id: string | null, text: string): Promise<void> {
+    await this.changeProfile((profile) => {
+      const facts = withUserFact(profile.facts, { id: id ?? nextFactId(profile)(), text });
+      return facts ? { ...profile, facts } : profile;
+    });
+  }
+
+  async deleteFact(id: string): Promise<void> {
+    await this.changeProfile((profile) => ({ ...profile, facts: profile.facts.filter((fact) => fact.id !== id) }));
+  }
+
   async #show(profile: Profile): Promise<void> {
     this.#navigation = new Navigation();
     await this.#queue.open(profile);
@@ -218,6 +261,37 @@ export class Controller {
       await this.#disconnect();
       await this.checkAccount();
     }
+  }
+
+  async setShortcut(action: Action, accelerator: string | null): Promise<void> {
+    if (accelerator !== null) {
+      const others = Object.entries(this.settings.shortcuts).flatMap(([name, key]) => (name === action || key === null ? [] : [key]));
+      if (!checkAccelerator(accelerator, this.#o.system.platform, this.#o.system.wayland, others).ok) return;
+    }
+    this.#o.shortcuts.set(action, accelerator);
+    await this.changeSettings({ shortcuts: { ...this.settings.shortcuts, [action]: accelerator } });
+  }
+
+  shortcutsChanged(): void {
+    this.#changed();
+  }
+
+  #shortcutStates(): AppState["shortcuts"] {
+    const { shortcuts } = this.settings;
+    const { states } = this.#o.shortcuts;
+    const of = (action: Action): AppState["shortcuts"][Action] => ({ accelerator: shortcuts[action], state: states[action] });
+    return { capture: of("capture"), previous: of("previous"), next: of("next"), view: of("view") };
+  }
+
+  async setOnTop(on: boolean): Promise<void> {
+    const applied = await this.#o.setOnTop(on) === "applied";
+    if (!applied) this.#onTopPossible = false;
+    await this.changeSettings({ onTop: on && applied });
+  }
+
+  /** The window is on screen, so what was set for it last time can be applied. */
+  async windowReady(): Promise<void> {
+    if (this.settings.onTop) await this.setOnTop(true);
   }
 
   /** `secret: "new"` replaces the secret, so URLs handed out before stop working. */

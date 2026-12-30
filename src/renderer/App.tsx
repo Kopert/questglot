@@ -60,6 +60,10 @@ export function App() {
           <span>{usageText(state.usage)}</span>
           <span className="account">{accountText(state)}</span>
         </button>
+        <label title={state.onTopPossible ? "" : "Your desktop gives apps no way to stay on top."}>
+          <input type="checkbox" checked={state.onTop} disabled={!state.onTopPossible}
+            onChange={(event) => { void bridge.command({ type: "set-on-top", on: event.target.checked }); }} /> On top
+        </label>
       </footer>
     </main>
   );

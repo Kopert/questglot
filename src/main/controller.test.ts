@@ -15,11 +15,14 @@ let translators: { configDir: string | null; model: string; translator: FakeTran
 let frames: number;
 let controller: Controller;
 const urls = { start: vi.fn((_port: number, _secret: string) => Promise.resolve()), stop: vi.fn(() => Promise.resolve()) };
+const system = { platform: "linux" as const, wayland: true, kde: true };
+const shortcuts = { states: { capture: "unset", previous: "unset", next: "unset", view: "unset" } as const, load: vi.fn(), set: vi.fn() };
+const setOnTop = vi.fn((_on: boolean): Promise<"applied" | "unsupported"> => Promise.resolve("applied"));
 const grab = vi.fn(async (_crop: Crop): Promise<Frame | null> => { frames += 1; return { png: new Uint8Array([frames]), width: 640, height: 480 }; });
 
 function make(): Controller {
   return new Controller({
-    store, dataFolder: root, grab, urls, resize: (png) => Promise.resolve(png), now: () => 1_800_000_000_000,
+    store, dataFolder: root, grab, urls, shortcuts, setOnTop, system, onTopPossible: true, resize: (png) => Promise.resolve(png), now: () => 1_800_000_000_000,
     findClaude: () => Promise.resolve("/bin/claude"), readAccount: () => Promise.resolve(account),
     openLogin: () => Promise.resolve({ opened: true, text: "claude" }),
     makeTranslator: ({ configDir, model }) => {
@@ -37,6 +40,9 @@ beforeEach(async () => {
   translators = [];
   frames = 0;
   grab.mockClear();
+  shortcuts.load.mockClear();
+  shortcuts.set.mockClear();
+  setOnTop.mockClear();
   urls.start.mockClear();
   urls.stop.mockClear();
   controller = make();
@@ -123,6 +129,42 @@ describe("looking at captures", () => {
     expect(again.state.overlay).toBe(true);
     await again.stop();
   });
+  test("deleting the open profile opens another one, or none", async () => {
+    await prepare();
+    const first = controller.state.profile?.id ?? "";
+    await controller.createProfile("Other");
+    await controller.deleteProfile(controller.state.profile?.id ?? "");
+    expect(controller.state).toMatchObject({ profile: { id: first }, profiles: [{ id: first, name: "Game" }] });
+    await controller.deleteProfile(first);
+    expect(controller.state).toMatchObject({ profile: null, profiles: [], count: 0, index: -1, capture: null });
+    expect(await store.listProfiles()).toEqual([]);
+    expect(await controller.run("capture")).toEqual({ ok: false, reason: "no-profile" });
+  });
+  test("deleting another profile leaves the open one alone", async () => {
+    await prepare();
+    const first = controller.state.profile?.id ?? "";
+    await controller.createProfile("Other");
+    await controller.run("capture");
+    await controller.deleteProfile(first);
+    expect(controller.state).toMatchObject({ profile: { name: "Other" }, count: 1 });
+  });
+  test("facts of the user are locked, and refused when there is no room", async () => {
+    await prepare();
+    await controller.saveFact(null, "Yuki is the chief's daughter.");
+    const [saved] = controller.state.profile?.facts ?? [];
+    expect(saved).toMatchObject({ text: "Yuki is the chief's daughter.", locked: true });
+    await controller.saveFact(saved?.id ?? "", "Yuki is a knight.");
+    expect(controller.state.profile?.facts).toEqual([{ id: saved?.id, text: "Yuki is a knight.", locked: true }]);
+    await controller.saveFact(null, "x".repeat(2000));
+    expect(controller.state.profile?.facts).toHaveLength(1);
+    await controller.deleteFact(saved?.id ?? "");
+    expect(controller.state.profile?.facts).toEqual([]);
+  });
+  test("a renamed profile shows its new name in the list", async () => {
+    await prepare();
+    await controller.changeProfile((p) => ({ ...p, name: "Renamed" }));
+    expect(controller.state.profiles.map((p) => p.name)).toEqual(["Renamed"]);
+  });
   test("each profile keeps its own history, and the last one opens again", async () => {
     await prepare();
     await controller.run("capture");
@@ -135,6 +177,46 @@ describe("looking at captures", () => {
     await again.start();
     expect(again.state).toMatchObject({ profile: { id: first }, count: 1 });
     await again.stop();
+  });
+});
+
+describe("shortcuts and always on top", () => {
+  test("a shortcut is registered, saved and loaded at the next start", async () => {
+    await controller.setShortcut("capture", "Control+Alt+8");
+    expect(shortcuts.set).toHaveBeenCalledWith("capture", "Control+Alt+8");
+    expect(controller.state.shortcuts.capture).toEqual({ accelerator: "Control+Alt+8", state: "unset" });
+    const again = make();
+    await again.start();
+    expect(shortcuts.load).toHaveBeenLastCalledWith({ capture: "Control+Alt+8", previous: null, next: null, view: null });
+    await again.stop();
+    await controller.setShortcut("capture", null);
+    expect(controller.settings.shortcuts.capture).toBeNull();
+  });
+  test("unusable shortcuts are not registered", async () => {
+    await controller.setShortcut("capture", "Control+Alt+8");
+    shortcuts.set.mockClear();
+    await controller.setShortcut("next", "Control+Alt+F9");
+    await controller.setShortcut("next", "Control+Alt+8");
+    expect(shortcuts.set).not.toHaveBeenCalled();
+    expect(controller.settings.shortcuts.next).toBeNull();
+    await controller.setShortcut("capture", "Control+Alt+8");
+    expect(shortcuts.set).toHaveBeenCalled();
+  });
+  test("always on top is remembered only if it was applied", async () => {
+    await controller.setOnTop(true);
+    expect(controller.state).toMatchObject({ onTop: true, onTopPossible: true });
+    expect((await store.loadSettings()).onTop).toBe(true);
+    setOnTop.mockResolvedValueOnce("unsupported");
+    await controller.setOnTop(false);
+    expect(controller.state).toMatchObject({ onTop: false, onTopPossible: false });
+  });
+  test("always on top is applied again when the window is ready", async () => {
+    await controller.windowReady();
+    expect(setOnTop).not.toHaveBeenCalled();
+    await controller.setOnTop(true);
+    setOnTop.mockClear();
+    await controller.windowReady();
+    expect(setOnTop).toHaveBeenCalledWith(true);
   });
 });
 
