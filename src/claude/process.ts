@@ -11,9 +11,11 @@ const errorMessage = z.object({ type: z.literal("assistant"), error: z.string() 
 const STDERR_KEPT = 2000;
 const KILL_AFTER_MS = 2000;
 
+const couldNotStart = (error: unknown): string => `Claude Code could not start: ${error instanceof Error ? error.message : String(error)}`;
+
 /** One background Claude Code process that takes one message at a time. */
 export class ClaudeProcess {
-  readonly #child: ChildProcess;
+  readonly #child: ChildProcess | null;
   readonly #onMessage: (message: unknown) => void;
   readonly #closed: Promise<void>;
   #answer: ((reply: Reply) => void) | null = null;
@@ -24,14 +26,24 @@ export class ClaudeProcess {
 
   constructor(options: { claudePath: string; args: string[]; cwd: string; env: NodeJS.ProcessEnv; onMessage: (message: unknown) => void }) {
     this.#onMessage = options.onMessage;
-    this.#child = spawn(options.claudePath, options.args, { cwd: options.cwd, env: options.env, windowsHide: true });
-    this.#child.stdout?.setEncoding("utf8").on("data", (text: string) => { this.#read(text); });
-    this.#child.stderr?.setEncoding("utf8").on("data", (text: string) => { this.#stderr = (this.#stderr + text).slice(-STDERR_KEPT); });
+    let child: ChildProcess;
+    try {
+      child = spawn(options.claudePath, options.args, { cwd: options.cwd, env: options.env, windowsHide: true });
+    } catch (error) {
+      // Most problems arrive as an event, but some are thrown, such as a file that is not a program.
+      this.#child = null;
+      this.#closed = Promise.resolve();
+      this.#end(couldNotStart(error));
+      return;
+    }
+    this.#child = child;
+    child.stdout?.setEncoding("utf8").on("data", (text: string) => { this.#read(text); });
+    child.stderr?.setEncoding("utf8").on("data", (text: string) => { this.#stderr = (this.#stderr + text).slice(-STDERR_KEPT); });
     // Writing to a process that just ended fails here; "close" reports the reason.
-    this.#child.stdin?.on("error", () => undefined);
+    child.stdin?.on("error", () => undefined);
     this.#closed = new Promise((resolve) => {
-      this.#child.on("error", (error) => { this.#end(`Claude Code could not start: ${error.message}`); resolve(); });
-      this.#child.on("close", (code) => {
+      child.on("error", (error) => { this.#end(couldNotStart(error)); resolve(); });
+      child.on("close", (code) => {
         const detail = this.#stderr.trim();
         this.#end(`Claude Code stopped (${String(code ?? "killed")})${detail ? `: ${detail}` : ""}`);
         resolve();
@@ -49,14 +61,15 @@ export class ClaudeProcess {
       const timer = setTimeout(() => { this.#reply({ kind: "timeout" }); }, timeoutMs);
       this.#errorCode = null;
       this.#answer = (reply) => { clearTimeout(timer); resolve(reply); };
-      this.#child.stdin?.write(`${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`);
+      this.#child?.stdin?.write(`${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`);
     });
   }
 
   async stop(): Promise<void> {
-    if (this.#ended === null) {
-      this.#child.kill();
-      const force = setTimeout(() => { this.#child.kill("SIGKILL"); }, KILL_AFTER_MS);
+    const child = this.#child;
+    if (child && this.#ended === null) {
+      child.kill();
+      const force = setTimeout(() => { child.kill("SIGKILL"); }, KILL_AFTER_MS);
       await this.#closed;
       clearTimeout(force);
     }

@@ -1,15 +1,14 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { z } from "zod";
+import { fakeClaude as fake } from "../../tests/support/fake-claude.ts";
 import { profile } from "../../tests/support/samples.ts";
 import { buildContext } from "../core/context.ts";
 import type { Usage } from "../shared/types.ts";
 import { ClaudeTranslator, type TranslationRequest } from "./translator.ts";
 
-const fake = fileURLToPath(new URL("../../tests/fake-claude/fake-claude.mjs", import.meta.url));
 const png = new Uint8Array([1, 2, 3]);
 const request: TranslationRequest = { png, width: 720, height: 540, original: { width: 1440, height: 1080 }, context: buildContext(profile(), []) };
 const logged = z.object({ pid: z.number(), content: z.unknown().optional(), env: z.array(z.string()).optional(), configDir: z.string().nullish(), cwd: z.string().optional() });
@@ -101,4 +100,10 @@ test("stopping leaves no process and answers what was pending", async () => {
   expect(await translator.translate(request)).toMatchObject({ ok: false, failure: { kind: "process" } });
   const pids = new Set((await log()).map((l) => l.pid));
   expect([...pids].map(isRunning)).toEqual([false]);
+});
+
+test("a program that the system refuses to start is a failure like any other", async () => {
+  await writeFile(join(folder, "file"), "");
+  const { translator } = start("ok", { claudePath: join(folder, "file", "claude") });
+  expect(await translator.translate(request)).toMatchObject({ ok: false, failure: { kind: "process", message: expect.stringContaining("could not start") as unknown } });
 });

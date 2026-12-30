@@ -1,11 +1,10 @@
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { fakeClaude as fake } from "../../tests/support/fake-claude.ts";
 import { findClaude, readAccount } from "./account.ts";
 
-const fake = fileURLToPath(new URL("../../tests/fake-claude/fake-claude.mjs", import.meta.url));
 let root: string;
 beforeEach(async () => { root = await mkdtemp(join(tmpdir(), "José Silva ")); });
 afterEach(async () => { await rm(root, { recursive: true }); });
@@ -22,6 +21,9 @@ describe("readAccount", () => {
     "%s", async (mode, status) => { expect(await read(mode)).toEqual(status); });
   test("a missing program is not a logged out account", async () => {
     expect(await read("ok", join(root, "nothing"))).toEqual({ state: "noClaude" });
+    // The system refuses this one in a different way: Node.js throws at once instead of reporting it.
+    await writeFile(join(root, "file"), "");
+    expect(await read("ok", join(root, "file", "claude"))).toEqual({ state: "noClaude" });
   });
 });
 
@@ -35,7 +37,8 @@ describe("findClaude", () => {
   };
   const npmExe = ["npm", "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe"];
 
-  test("searches PATH first, then the usual install folder", async () => {
+  // A Windows path holds a colon, which separates folders on Linux.
+  test.skipIf(process.platform === "win32")("searches PATH first, then the usual install folder", async () => {
     const usual = await put(".local", "bin", "claude");
     expect(await findClaude(null, { HOME: root, PATH: "/nowhere" }, "linux")).toBe(usual);
     const first = await put("bin", "claude");

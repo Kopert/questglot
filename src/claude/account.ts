@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, type ExecFileException } from "node:child_process";
 import { access, constants } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { z } from "zod";
@@ -14,7 +14,7 @@ export function readAccount(claudePath: string, configDir: string | null, baseEn
   return new Promise((resolve) => {
     const options = { env: claudeEnvironment(baseEnv, configDir), timeout: TIMEOUT_MS, windowsHide: true };
     // Logged out is reported with exit code 1, so the answer counts rather than the error.
-    execFile(claudePath, ["auth", "status"], options, (error, stdout) => {
+    const answered = (error: ExecFileException | null, stdout: string): void => {
       if (error && (error.code === "ENOENT" || error.code === "EACCES")) { resolve({ state: "noClaude" }); return; }
       try {
         const { loggedIn, email, subscriptionType } = statusAnswer.parse(JSON.parse(stdout));
@@ -22,7 +22,13 @@ export function readAccount(claudePath: string, configDir: string | null, baseEn
       } catch {
         resolve({ state: "unknown" });
       }
-    });
+    };
+    try {
+      execFile(claudePath, ["auth", "status"], options, answered);
+    } catch {
+      // Thrown for what cannot be started at all, such as a file that is not a program.
+      resolve({ state: "noClaude" });
+    }
   });
 }
 
