@@ -135,7 +135,8 @@ test("URLs can be switched on, copied and replaced", async ({ app }) => {
   const page = await open(app);
   await settings(page).getByRole("spinbutton", { name: "Port" }).fill("48173");
   await settings(page).getByRole("spinbutton", { name: "Port" }).press("Enter");
-  await settings(page).getByRole("checkbox", { name: "Allow URLs" }).check();
+  await settings(page).getByRole("checkbox", { name: "Allow URLs" }).click();
+  await expect(settings(page).getByRole("checkbox", { name: "Allow URLs" })).toBeChecked();
   await settings(page).getByRole("button", { name: "Copy the URL for View" }).click();
   await expect(settings(page).getByRole("button", { name: "Copied" })).toBeVisible();
   const url = await app.electron.evaluate(({ clipboard }) => clipboard.readText());
@@ -144,6 +145,6 @@ test("URLs can be switched on, copied and replaced", async ({ app }) => {
   await expect.poll(async () => (await app.store.loadSettings()).overlay).toBe(true);
   await settings(page).getByRole("button", { name: "Replace the secret" }).click();
   await expect.poll(async () => (await fetch(url)).status).toBe(404);
-  await settings(page).getByRole("checkbox", { name: "Allow URLs" }).uncheck();
+  await settings(page).getByRole("checkbox", { name: "Allow URLs" }).click();
   await expect.poll(() => fetch(url).then(() => "open", () => "closed")).toBe("closed");
 });

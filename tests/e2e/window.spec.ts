@@ -8,8 +8,11 @@ async function open(app: App, mode: string, captures = 1): Promise<Page> {
   await app.electron.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]?.setContentSize(420, 900); });
   await app.chooseWindow(page);
   for (let i = 1; i <= captures; i += 1) {
-    await page.getByRole("button", { name: "Capture", exact: true }).click();
-    await expect(page.getByText(new RegExp(`^${String(i)} / ${String(i)}`))).toBeVisible();
+    // A picture equal to the last one is not captured again, so this waits until the stream shows something new.
+    await expect(async () => {
+      await page.getByRole("button", { name: "Capture", exact: true }).click();
+      await expect(page.getByText(new RegExp(`^${String(i)} / ${String(i)}`))).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 10_000 });
   }
   return page;
 }
