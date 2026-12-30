@@ -49,10 +49,10 @@ Unit tests sit beside their module as `<name>.test.ts`.
 
 **Files:** a folder outside the repository, starting from the Linux test app's source in `~/questglot-test-app` (see its README). Nothing from it is copied into the app.
 
-- [ ] **Step 1:** Extend the Linux test app: list windows from `desktopCapturer.getSources` with thumbnails, capture the chosen one, register Ctrl+Alt+8/9/0, and add a "Test Claude" button that finds `claude` (prefer `claude.exe`; a `claude.cmd` needs a shell), sends one bundled picture, then `/clear`, then a second one.
-- [ ] **Step 2:** Package with `npx electron-builder --win portable`. If building from Linux fails, ask the user before using a GitHub Windows runner.
-- [ ] **Step 3:** The user runs it on Windows with a windowed and a fullscreen game. Pass: the right window is captured, including while covered by another window; shortcuts work with the game focused; both pictures come back translated with `CLAUDE_CONFIG_DIR` set to a folder containing a space.
-- [ ] **Step 4:** Record the results in the feasibility notes. **If anything fails, stop and revise the design with the user.**
+- [x] **Step 1:** Extend the Linux test app: list windows from `desktopCapturer.getSources` with thumbnails, capture the chosen one, register Ctrl+Alt+8/9/0, and add a "Test Claude" button that finds `claude` (prefer `claude.exe`; a `claude.cmd` needs a shell), sends one bundled picture, then `/clear`, then a second one.
+- [x] **Step 2:** Package with `npx electron-builder --win portable`. If building from Linux fails, ask the user before using a GitHub Windows runner.
+- [x] **Step 3:** The user runs it on Windows with a windowed and a fullscreen game. Pass: the right window is captured, including while covered by another window; shortcuts work with the game focused; both pictures come back translated with `CLAUDE_CONFIG_DIR` set to a folder containing a space.
+- [x] **Step 4:** Record the results in the feasibility notes. **If anything fails, stop and revise the design with the user.**
 
 ### Task 2: Project skeleton and shared types
 
@@ -74,7 +74,7 @@ export interface Capture { id: string; takenAt: number; width: number; height: n
 export interface Crop { top: number; right: number; bottom: number; left: number }
 export interface Profile { id: string; name: string; sourceLanguage: string | null; targetLanguage: string; crop: Crop; facts: Fact[]; condenseFacts: boolean }
 export interface UsageWindow { usedFraction: number; resetsAt: number }
-export interface Usage { fiveHour: UsageWindow | null; week: UsageWindow | null }
+export interface Usage { fiveHour: UsageWindow | null; week: UsageWindow | null; receivedAt: number }   // milliseconds
 ```
 
 - [ ] **Step 1:** Create the configuration with scripts `check` (`tsc -p . && oxlint --type-aware .`), `test` (`vitest run`), `dev`, `build`, `dist:linux`, `dist:win`, `e2e`. Enable `typescript/no-floating-promises`, `typescript/no-explicit-any` and `typescript/no-non-null-assertion`.
@@ -150,7 +150,7 @@ Layout: `settings.json`, `profiles/<id>/profile.json`, `profiles/<id>/captures/<
 ```ts
 claudeEnvironment(base: NodeJS.ProcessEnv, configDir: string | null): NodeJS.ProcessEnv
 claudeArguments(model: string, systemPrompt: string): string[]
-usageFromEvent(event: unknown): Usage | null
+usageFromEvent(event: unknown, receivedAt: number): Usage | null
 interface TranslationRequest { png: Uint8Array; width: number; height: number; original: { width: number; height: number }; context: ContextPayload }
 type Outcome = { ok: true; result: TranslationResult } | { ok: false; failure: Failure }
 interface Translator { translate(r: TranslationRequest): Promise<Outcome>; onUsage(f: (u: Usage) => void): void; refreshUsage(): Promise<Usage | null>; stop(): Promise<void> }
@@ -163,7 +163,7 @@ Messages: send `{"type":"user","message":{"role":"user","content":[…]}}` per l
 
 - [ ] **Step 1:** Write `fake-claude.mjs`: same messages, behaviour chosen by the `FAKE_CLAUDE` variable (`ok`, `malformed`, `limit`, `auth`, `hang`, `crash`), and every received line plus its environment variable names appended to the file in `FAKE_CLAUDE_LOG`.
 - [ ] **Step 2: Environment tests.** `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX` and an inherited `CLAUDE_CONFIG_DIR` are removed; the chosen folder is set exactly, including `/tmp/José Silva/claude`; with `null` no `CLAUDE_CONFIG_DIR` is present; the input object is not changed.
-- [ ] **Step 3: Translator tests** against the fake. Two translations use one process and the log shows `/clear` before each; `malformed` gives `{ kind: "malformed" }`; `limit` gives `{ kind: "limit", resetsAt }`; `auth` gives `{ kind: "auth" }`; `hang` with a 200 ms test timeout gives `{ kind: "timeout" }` and the next request gets a new process; `crash` gives `process` and the next request works; usage `0.21` and `0.43` reaches `onUsage`; an unknown usage shape gives `null` without throwing; `stop()` leaves no process.
+- [ ] **Step 3: Translator tests** against the fake. Two translations use one process and the log shows `/clear` before each; `malformed` gives `{ kind: "malformed" }`; `limit` gives `{ kind: "limit", resetsAt }`; `auth` gives `{ kind: "auth" }`; `hang` with a 200 ms test timeout gives `{ kind: "timeout" }` and the next request gets a new process; `crash` gives `process` and the next request works; usage `0.21` and `0.43` reaches `onUsage`; an unknown usage shape gives `null` without throwing; a translation without a usage event leaves the last usage as it was; `stop()` leaves no process.
 - [ ] **Step 4:** See them fail, then implement. Treat a `rate_limit_info.status` that does not start with `allowed`, together with an error result, as a limit. That rejected form has not been observed yet: keep the raw message in the log when it first occurs.
 - [ ] **Step 5: Prompt.** `buildSystemPrompt(): string` must say: return only the JSON of `TranslationResult` with `box` as `[x1,y1,x2,y2]` in absolute pixels; one block per separately placed text including buttons; ignore decorative background text and key labels such as F1; use the picture for speaker, setting and menus but never guess a speaker or gender without support; use `previousCorrection` only when this capture completes the previous sentence; add a fact only if it will matter hours later, one short sentence, never visible trivia or guesses, preferring replace over add; when `condenseFacts` is true, merge and shorten unlocked facts; `note` only for real uncertainty such as half-drawn text. Test that the fact limits in the text come from `LIMITS`.
 - [ ] **Step 6:** Tests pass. Commit `feat: Claude translator`.
@@ -223,7 +223,7 @@ interface AppState { profile: Profile | null; captures: Capture[]; index: number
 
 - [ ] **Step 1: Tests.** Capture without a window, profile or chosen account gives the matching reason and stores nothing; `view` flips and saves `overlay`; crop is applied before saving.
 - [ ] **Step 2: E2E tests** with the fake Claude, and the app's own window as capture source when `APP_TEST=1` in unpackaged builds: pressing Capture shows the fake translation; a second launch brings the first window forward and exits; switching View, closing and reopening the app keeps the chosen view.
-- [ ] **Step 3:** Implement. Isolation, sandbox and a strict content policy on; background throttling off; Linux uses the system picker once per choice; Windows shows its own list with thumbnails; when the stream ends the app says so and offers the picker. IPC input is checked with Zod.
+- [ ] **Step 3:** Implement. Isolation, sandbox and a strict content policy on; background throttling off; Linux uses the system picker once per choice; Windows shows its own list with thumbnails, windows first, then monitors under "Whole screen, for fullscreen games that aren't listed", where picking a monitor warns that everything on that screen is sent to Claude; when the stream ends the app says so and offers the picker. IPC input is checked with Zod.
 - [ ] **Step 4:** Tests pass. Commit `feat: capture and actions`.
 
 ### Task 9: The main window
@@ -240,7 +240,7 @@ interface AppState { profile: Profile | null; captures: Capture[]; index: number
 
 **Files:** Create `AccountPanel.tsx`; Modify `App.tsx`, `ipc.ts`; Test `tests/e2e/account.spec.ts`
 
-- [ ] **Step 1: E2E tests.** On first start the panel opens and nothing is sent to Claude until a folder is chosen (the fake's log stays empty); choices are the suggested separate folder, another folder, or the computer's default account; clicking the usage row opens the panel with folder, email, plan, usage and reset times; "Change folder…" accepts an empty new folder and shows "Not logged in"; "Open Claude Code" runs the command from `terminalCommand`, or shows it to copy when there is none; regaining focus checks again and resumes after a login; a different email than `confirmedAccount` pauses the queue and asks; unknown usage shows "unknown".
+- [ ] **Step 1: E2E tests.** On first start the panel opens and nothing is sent to Claude until a folder is chosen (the fake's log stays empty); choices are the suggested separate folder, another folder, or the computer's default account; clicking the usage row opens the panel with folder, email, plan, usage and reset times; "Change folder…" accepts an empty new folder and shows "Not logged in"; "Open Claude Code" runs the command from `terminalCommand`, or shows it to copy when there is none; regaining focus checks again and resumes after a login; a different email than `confirmedAccount` pauses the queue and asks; usage shows the time it arrived, and "unknown" before the first figures.
 - [ ] **Step 2:** See them fail, implement, pass. Commit `feat: account panel and usage`.
 
 ### Task 11: URLs

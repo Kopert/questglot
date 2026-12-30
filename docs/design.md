@@ -71,6 +71,9 @@ One vertical window, freely resizable. The capture takes the full width, so a wi
 ## Capturing
 - "Window…" opens the system picker on Linux. On Windows the app shows its own list, since there is no system picker to
   rely on **(proposed)**. The window is chosen once per launch.
+- On Windows, monitors are listed below the windows as "Whole screen, for fullscreen games that aren't listed", because
+  games in exclusive fullscreen do not appear as windows. Picking one shows a warning that everything on that screen,
+  such as notifications, is captured and sent to Claude. The app never picks a monitor by itself.
 - The app keeps the window's video stream open and saves a frame as PNG when triggered.
 - Cropping is set per profile, to remove title bars or borders **(proposed)**. Cropped captures are what Claude sees.
 - A capture identical to the one before it is not translated again **(proposed)**.
@@ -147,7 +150,8 @@ grows downward **(proposed)**.
 - The active account is always visible. If it changes unexpectedly, the queue pauses until the user confirms.
 
 ### Usage
-The 5-hour and weekly percentages and reset times come with each translation at no extra cost. A refresh button uses
+The 5-hour and weekly percentages and reset times arrive with translations at no extra cost, but not with every one. The
+app shows the last known figures with the time they arrived, and "unknown" until the first ones. A refresh button uses
 `/usage`, which used no tokens. If a Claude Code update changes these messages, the app shows "unknown", never a guess.
 
 ## Triggers
