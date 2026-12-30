@@ -42,6 +42,8 @@ services and local programs offer. No Claude account is needed.
 
 1. Enter the **address**, such as `https://example.com/v1`. Programs on your computer usually have one of these:
    Ollama `http://localhost:11434/v1`, LM Studio `http://localhost:1234/v1`.
+   With Ollama, also raise the context length to 16384 in its settings, or start it with `OLLAMA_CONTEXT_LENGTH=16384`. On graphics cards with
+   less than 24 GB it is 4096 otherwise, which can be too little for a picture and a long answer.
 2. Enter your **key** for the service. Local programs usually need none.
 3. Choose a **model** that can read pictures. Models tested with Questglot come first, and
    [this guide](docs/model-testing.md) explains the test. **Test this model** sends one drawn picture and shows how much of it was read.

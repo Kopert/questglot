@@ -33,6 +33,24 @@ test("at 12 pixels the box grows downward instead", () => {
   expect(placed?.fontPx).toBe(12);
   expect(placed?.box).toEqual(box(96, 96, 164, 96 + heightOf("x".repeat(60), 12, 68)));
 });
+test("at 12 pixels a box first grows sideways into free space, so rows do not cover each other", () => {
+  // "Two words" takes 54 pixels in one line, and the boxes are 48 wide.
+  const [first, second] = layout(block(box(100, 100, 140, 112), "Two words"), block(box(100, 118, 140, 130), "Two words"));
+  expect(first).toMatchObject({ fontPx: 12, box: { x1: 96, y1: 96, y2: 116 } });
+  expect((first?.box.x2 ?? 0) - 96).toBeGreaterThanOrEqual(54);
+  expect(second?.box.y1).toBe(114);
+  expect(first?.box.x2).toBeLessThan(160);
+});
+test("a box grows to the left where the right has no room", () => {
+  const [atEdge] = layout(block(box(356, 100, 396, 112), "Two words"), block(box(356, 118, 396, 130)));
+  expect(atEdge?.box).toMatchObject({ y1: 96, y2: 116, x2: 400 });
+  const [, besideAnother] = layout(block(box(152, 100, 200, 112), "Hi"), block(box(100, 100, 140, 112), "Two words"), block(box(100, 118, 140, 130)));
+  expect(besideAnother?.box).toMatchObject({ y1: 96, y2: 116, x2: 148 });
+});
+test("a box grows downward when another text is in the way on both sides", () => {
+  const [, placed] = layout(block(box(152, 100, 200, 112)), block(box(100, 100, 140, 112), "Some more words"), block(box(40, 100, 88, 112)), block(box(100, 118, 140, 130)));
+  expect(placed?.box).toEqual(box(96, 96, 144, 120));
+});
 test("a box that would grow past the bottom moves up", () => {
   const [placed] = layout(block(box(100, 280, 160, 290), "x".repeat(60)));
   expect(placed?.box.y2).toBe(300);
