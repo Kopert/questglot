@@ -56,7 +56,9 @@ export class App {
   async launch(): Promise<Page> {
     const app = await _electron.launch(this.#start());
     this.#open.push(app);
-    return app.firstWindow();
+    const page = await app.firstWindow();
+    page.setDefaultTimeout(Number(process.env["E2E_WAIT"] ?? 5000));
+    return page;
   }
 
   get electron(): ElectronApplication {

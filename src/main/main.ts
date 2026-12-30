@@ -55,7 +55,7 @@ async function start(): Promise<void> {
     window.focus();
   });
 
-  session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) => { answer(permission === "display-capture"); });
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) => { answer(permission === "display-capture" || permission === "clipboard-sanitized-write"); });
   const capture = new WindowCapture(window, session.defaultSession, { ownList: !desktop.wayland, test: isTest });
   const store = new Store(data);
   const workDir = join(data, "empty");

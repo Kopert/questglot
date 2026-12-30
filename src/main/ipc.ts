@@ -42,6 +42,17 @@ async function perform({ window, controller, cleanUp }: Pick<Connection, "window
     case "change-urls": await controller.changeUrls({
       ...(request.enabled === undefined ? {} : { enabled: request.enabled }), ...(request.port === undefined ? {} : { port: request.port }),
       ...(request.newSecret ? { secret: "new" as const } : {}) }); break;
+    case "create-profile": await controller.createProfile(request.name); break;
+    case "open-profile": await controller.openProfile(request.id); break;
+    case "delete-profile": await controller.deleteProfile(request.id); break;
+    case "change-profile": await controller.changeProfile((profile) => ({
+      ...profile, name: request.name ?? profile.name, targetLanguage: request.targetLanguage ?? profile.targetLanguage, crop: request.crop ?? profile.crop,
+      sourceLanguage: request.sourceLanguage === undefined ? profile.sourceLanguage : request.sourceLanguage })); break;
+    case "save-fact": await controller.saveFact(request.id, request.text); break;
+    case "delete-fact": await controller.deleteFact(request.id); break;
+    case "delete-capture": await controller.deleteCapture(request.id); break;
+    case "set-model": await controller.changeSettings({ model: request.model }); break;
+    case "set-claude-path": await controller.changeSettings({ claudePath: request.path }); break;
     case "open-install-page": await shell.openExternal(INSTALL_PAGE); break;
   }
 }

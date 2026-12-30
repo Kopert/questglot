@@ -5,7 +5,9 @@ import { AccountPanel, accountText } from "./AccountPanel.tsx";
 import { ActionBar } from "./ActionBar.tsx";
 import { bridge } from "./bridge.ts";
 import { CaptureView } from "./CaptureView.tsx";
+import { GamePicker } from "./GamePicker.tsx";
 import { pauseText, PROBLEMS, usageText } from "./messages.ts";
+import { Settings } from "./Settings.tsx";
 import { startStream } from "./stream.ts";
 import { TextPanel } from "./TextPanel.tsx";
 import { useAppState } from "./use-app-state.ts";
@@ -32,6 +34,7 @@ function Notices({ state, onAccount }: { state: AppState; onAccount: () => void 
 export function App() {
   const state = useAppState();
   const [sources, setSources] = useState<Source[] | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState<boolean | null>(null);
   if (!state) return null;
   // On the first start the panel is open, and stays open after the choice to show what came of it.
@@ -44,9 +47,10 @@ export function App() {
   return (
     <main>
       <header>
-        <span className="profile">{state.profile?.name ?? "No game profile"}</span>
+        <GamePicker state={state} />
         <button className={state.streaming ? "" : "primary"} onClick={() => { void pickWindow(); }}>Window…</button>
       </header>
+      {settingsOpen ? <Settings state={state} onClose={() => { setSettingsOpen(false); }} /> : null}
       {accountOpen ? <AccountPanel state={state} onClose={() => { setAccountOpen(false); }} /> : null}
       {sources ? <WindowPicker sources={sources} onClose={() => { setSources(null); }} /> : null}
       {state.capture
@@ -64,6 +68,7 @@ export function App() {
           <input type="checkbox" checked={state.onTop} disabled={!state.onTopPossible}
             onChange={(event) => { void bridge.command({ type: "set-on-top", on: event.target.checked }); }} /> On top
         </label>
+        <button onClick={() => { setSettingsOpen(true); }}>Settings</button>
       </footer>
     </main>
   );

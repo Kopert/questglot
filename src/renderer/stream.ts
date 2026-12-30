@@ -52,6 +52,15 @@ async function grab(crop: Crop): Promise<GrabbedFrame | null> {
   return { png, width: area.width, height: area.height };
 }
 
+/** Draws the current picture without any crop. Returns its real size, or null while there is none. */
+export function drawPreview(canvas: HTMLCanvasElement): { width: number; height: number } | null {
+  const { videoWidth: width, videoHeight: height } = video;
+  if (width === 0) return null;
+  if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+  canvas.getContext("2d")?.drawImage(video, 0, 0);
+  return { width, height };
+}
+
 export function serveFrames(): void {
   document.body.append(video);
   bridge.onGrab((request, crop) => {
