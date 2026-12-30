@@ -2,25 +2,86 @@
 
 **This application is developed by AI agents.**
 
-Questglot will capture a game window, translate the text in it with Claude, and show the translation beside the game or
+Questglot captures a game window, translates the text in it with Claude, and shows the translation beside the game or
 drawn over the picture. It is meant for playing games in languages you don't read, on Windows and Linux.
 
-**Status: planning.** There is nothing to install yet.
-
-- [Design](docs/design.md): what it will do and why
-- [Build plan](docs/build-plan.md): the order of work
-- [Feasibility notes](docs/feasibility.md): what has been tested so far
-
-## What it will do
-
 - Capture the chosen game window with a button, a keyboard shortcut or a local URL, such as from a Stream Deck.
-- Show the original text and its translation below the picture, or draw the translation over the picture.
-- Remember names and story for each game, while sending Claude only a short summary.
-- Use a Claude account you choose for it, and show how much of its limits you have used.
+- Read the original text and its translation below the picture, or see the translation drawn over the picture.
+- Names and story are remembered for each game, while Claude is sent only a short summary.
+- Use a Claude account you choose for it, and see how much of its limits you have used.
 
-## What it needs
-
-It will need [Claude Code](https://claude.com/claude-code) installed and signed in to your own Claude account.
 Questglot is not made or endorsed by Anthropic.
+
+## Setup
+
+1. Install [Claude Code](https://claude.com/claude-code). You need a Claude account that can use it. On Windows, use its
+   normal installer or a current version from npm.
+2. Get Questglot from the [releases](https://github.com/Kopert/questglot/releases):
+   - **Windows:** the `-setup.exe` installer, or the `.zip` to unpack and run. The app is not signed, so Windows may warn
+     about it. Choose "More info" and then "Run anyway" if you trust it.
+   - **Linux:** the `.AppImage`. Make it executable, then start it.
+3. At the first start, choose which Claude account to use:
+   - **Separate folder:** a login only for Questglot, kept with its data. Your usual Claude Code login is not touched, and
+     it can be another account.
+   - **Another folder:** one you already use for a Claude Code login, or a new one.
+   - **This computer's own account:** the login that Claude Code normally uses.
+4. Create a game, press **Window…** and choose the game's window. Then press **Capture**.
+
+Every translation uses the limits of your Claude account. The bottom of the window shows the last known usage.
+
+### What is sent to Claude
+
+Each capture sends the cropped picture of the window, the last few lines of the story and the known facts about the game.
+If you choose a whole screen instead of a window, everything on that screen is in the picture. Captures and translations
+are stored on your computer only.
+
+### Which windows can be captured
+
+Windowed and borderless games work on both systems. On Windows, a game in exclusive fullscreen is not in the list; choose its
+screen instead, or switch the game to borderless. If the picture includes a title bar, cut it off under **Settings → Crop**.
+
+## Shortcuts
+
+There are none until you set them under **Settings → Shortcuts**. After setting one, press it once to confirm that it
+arrives. That first press does nothing else.
+
+- **KDE Plasma on Wayland** shows its own window for each new shortcut. Accept it, or the shortcut will not work. If old keys
+  stay in KDE's list, use **Remove leftover shortcuts**.
+- **Other Wayland desktops** may not support shortcuts for apps. Use URLs there.
+- On KDE the app adds itself to the application menu, because KDE accepts shortcuts only from apps listed there. To remove
+  it, delete `io.github.kopert.questglot.desktop` from `~/.local/share/applications`.
+
+## Stream Deck and other tools
+
+Switch on **Settings → URLs** and copy the URL for an action. In the Stream Deck app, add a **Website** action, paste the
+URL and tick the option to open it in the background. Any tool that can open a URL works, such as
+`curl http://127.0.0.1:4817/<secret>/capture`.
+
+The URLs work only on this computer, and contain a secret so that websites cannot trigger them. **Replace the secret** makes
+the old ones stop working.
+
+## Portable mode
+
+Create a folder named `Questglot data` next to the `.AppImage` or `Questglot.exe`, and everything is stored in it: settings,
+games, captures, and the separate Claude login if you choose that one. The whole folder can be moved to another place.
+
+**A copy of that folder includes the Claude login.** Don't share it.
+
+Without that folder, data is kept in `%APPDATA%\Questglot` on Windows and `~/.config/Questglot` on Linux.
+
+## Development
+
+Needs Node.js 24 or newer.
+
+```sh
+npm ci
+npm run dev      # build and start
+npm run check    # types and lint
+npm test         # unit tests
+npm run e2e      # tests of the real window
+```
+
+No test uses a Claude account: they run against a stand-in. [Design](docs/design.md) explains what the app does and why,
+and the [feasibility notes](docs/feasibility.md) what was tested on real desktops.
 
 Licensed under the [MIT licence](LICENSE).

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { DESKTOP_ENTRY } from "../../shared/identity.ts";
+import { APP_ID, DESKTOP_ENTRY } from "../../shared/identity.ts";
 import { desktopEntry, keepAboveScript, writeDesktopEntry } from "./kde.ts";
 
 let root: string;
@@ -17,15 +17,18 @@ describe("the desktop entry", () => {
     // Quoted for the command line, and then once more for the file format, where a backslash is itself special.
     expect(lines).toContain('Exec="/home/José Silva/My \\\\"Apps\\\\"/100%%/\\\\$x\\\\`y\\\\\\\\z/app.AppImage"');
     expect(lines).toContain("Name=Questglot");
+    expect(lines).toContain(`Icon=${APP_ID}`);
     expect(lines).toContain("Type=Application");
   });
   test("cannot gain lines from a path with a line break", () => {
     expect(desktopEntry("/a\nHidden=true/app").split("\n")).not.toContain("Hidden=true/app\"");
   });
   test("is written to the user's applications folder", async () => {
-    writeDesktopEntry("/a/app.AppImage", { XDG_DATA_HOME: join(root, "data") });
+    const icon = new Uint8Array([1, 2]);
+    writeDesktopEntry("/a/app.AppImage", icon, { XDG_DATA_HOME: join(root, "data") });
+    expect(new Uint8Array(await readFile(join(root, "data", "icons", "hicolor", "512x512", "apps", `${APP_ID}.png`)))).toEqual(icon);
     expect(await readFile(join(root, "data", "applications", DESKTOP_ENTRY), "utf8")).toBe(desktopEntry("/a/app.AppImage"));
-    writeDesktopEntry("/b/app.AppImage", { HOME: root });
+    writeDesktopEntry("/b/app.AppImage", icon, { HOME: root });
     expect(await readFile(join(root, ".local", "share", "applications", DESKTOP_ENTRY), "utf8")).toBe(desktopEntry("/b/app.AppImage"));
   });
 });

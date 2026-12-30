@@ -1,5 +1,5 @@
 import { app, BrowserWindow, globalShortcut, nativeImage, session } from "electron";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { findClaude, readAccount } from "../claude/account.ts";
 import { ClaudeTranslator } from "../claude/translator.ts";
@@ -24,9 +24,10 @@ app.setPath("userData", data);
 app.setName(APP_NAME);
 if (process.platform === "win32") app.setAppUserModelId(APP_ID);
 if (process.platform === "linux") app.setDesktopName(DESKTOP_ENTRY);
+const iconFile = join(app.getAppPath(), "assets", "icon.png");
 if (desktop.kde && app.isPackaged) {
   try {
-    writeDesktopEntry(process.env["APPIMAGE"] ?? app.getPath("exe"), process.env);
+    writeDesktopEntry(process.env["APPIMAGE"] ?? app.getPath("exe"), readFileSync(iconFile), process.env);
   } catch (error) {
     console.error("The desktop entry could not be written, so shortcuts may not work:", error);
   }
@@ -34,7 +35,7 @@ if (desktop.kde && app.isPackaged) {
 
 function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
-    width: 460, height: 900, minWidth: 340, minHeight: 480, title: APP_NAME, backgroundColor: "#15171c", autoHideMenuBar: true,
+    width: 460, height: 900, minWidth: 340, minHeight: 480, title: APP_NAME, icon: iconFile, backgroundColor: "#15171c", autoHideMenuBar: true,
     webPreferences: {
       preload: join(import.meta.dirname, "../preload/preload.cjs"),
       contextIsolation: true, sandbox: true, nodeIntegration: false,

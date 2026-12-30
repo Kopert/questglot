@@ -16,8 +16,8 @@
     "test": "vitest run",
     "build": "vite build --mode main && vite build --mode preload && vite build",
     "dev": "npm run build && electron .",
-    "dist:linux": "npm run build && electron-builder --linux AppImage --publish never",
-    "dist:win": "npm run build && electron-builder --win nsis zip --x64 --publish never",
+    "dist:linux": "npm run build && electron-builder --config electron-builder.config.ts --linux AppImage --publish never",
+    "dist:win": "npm run build && electron-builder --config electron-builder.config.ts --win nsis zip --x64 --publish never",
     "try-claude": "node scripts/try-claude.ts",
     "e2e": "npm run build && playwright test"
   },

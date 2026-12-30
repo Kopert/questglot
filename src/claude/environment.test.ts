@@ -19,3 +19,11 @@ test("Claude gets no tools, servers, settings or saved sessions", () => {
     "--setting-sources", "", "--no-session-persistence", "--system-prompt", "Say \"hi\"\nplease",
     "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]);
 });
+
+test("folders inside the running AppImage are not passed on", () => {
+  const base = {
+    APPDIR: "/tmp/.mount_Quest", APPIMAGE: "/home/u/Questglot.AppImage", PATH: "/tmp/.mount_Quest:/tmp/.mount_Quest/usr/sbin:/usr/bin:/tmp/.mount_Quest2/bin",
+    LD_LIBRARY_PATH: "/tmp/.mount_Quest/usr/lib:", XDG_DATA_DIRS: "/tmp/.mount_Quest/usr/share/:/usr/share", HOME: "/home/u",
+  };
+  expect(claudeEnvironment(base, null)).toEqual({ PATH: "/usr/bin:/tmp/.mount_Quest2/bin", XDG_DATA_DIRS: "/usr/share", HOME: "/home/u" });
+});

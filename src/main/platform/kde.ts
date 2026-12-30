@@ -12,17 +12,21 @@ const TIMEOUT_MS = 5000;
 export function desktopEntry(executable: string): string {
   const quoted = executable.replace(/["`$\\]/g, "\\$&").replaceAll("%", "%%");
   const value = `"${quoted}"`.replaceAll("\\", "\\\\").replaceAll("\n", "\\n").replaceAll("\r", "\\r");
-  return `[Desktop Entry]\nType=Application\nName=${APP_NAME}\nExec=${value}\nTerminal=false\nCategories=Utility;\n`;
+  return `[Desktop Entry]\nType=Application\nName=${APP_NAME}\nExec=${value}\nIcon=${APP_ID}\nTerminal=false\nCategories=Utility;\n`;
 }
 
-/** KDE only accepts shortcuts from apps with a desktop entry. It has to exist before Electron first talks to the system. */
-export function writeDesktopEntry(executable: string, env: NodeJS.ProcessEnv): void {
-  const folder = join(env["XDG_DATA_HOME"] || join(env["HOME"] ?? homedir(), ".local", "share"), "applications");
+/** KDE only accepts shortcuts from apps with a desktop entry, and takes the window's icon from it. It has to exist before Electron first talks to the system. */
+export function writeDesktopEntry(executable: string, icon: Uint8Array, env: NodeJS.ProcessEnv): void {
+  const shared = env["XDG_DATA_HOME"] || join(env["HOME"] ?? homedir(), ".local", "share");
+  const folder = join(shared, "applications");
+  const icons = join(shared, "icons", "hicolor", "512x512", "apps");
   const file = join(folder, DESKTOP_ENTRY);
   const wanted = desktopEntry(executable);
   let present = "";
   try { present = readFileSync(file, "utf8"); } catch { /* not there yet */ }
   if (present === wanted) return;
+  mkdirSync(icons, { recursive: true });
+  writeFileSync(join(icons, `${APP_ID}.png`), icon);
   mkdirSync(folder, { recursive: true });
   writeFileSync(file, wanted);
 }
