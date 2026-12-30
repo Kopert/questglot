@@ -24,6 +24,8 @@ export class FakeEndpoint {
   readonly requests: Received[] = [];
   readonly replies: Reply[] = [];
   models: Reply = { body: { data: [] } };
+  /** Other answers for some paths. */
+  modelsAt: Record<string, Reply> = {};
   mostAtOnce = 0;
   #atOnce = 0;
   #server: Server | null = null;
@@ -47,7 +49,7 @@ export class FakeEndpoint {
         response.on("close", () => { received.cutOff = !response.writableEnded; });
         this.requests.push(received);
         const n = String(this.translations.length);
-        const reply = path.includes("/models") ? this.models : (this.replies.shift() ?? chat(JSON.stringify(said(`s${n}`, `t${n}`))));
+        const reply = path.includes("/models") ? (this.modelsAt[path] ?? this.models) : (this.replies.shift() ?? chat(JSON.stringify(said(`s${n}`, `t${n}`))));
         const answer = (): void => {
           response.writeHead(reply.status ?? 200, { "Content-Type": "application/json", ...reply.headers });
           response.end(typeof reply.body === "string" ? reply.body : JSON.stringify(reply.body ?? {}));
