@@ -29,13 +29,20 @@ export async function startStream(): Promise<boolean> {
     stop();
     void bridge.streaming(false);
   });
-  await video.play().catch(() => undefined);
+  // Not awaited: this settles with the first picture, which a window that stands still may not send for a while.
+  video.play().catch(() => undefined);
   await bridge.streaming(true);
   return true;
 }
 
+/** Waits for the first picture of a new stream. The app gives up on the request after a few seconds. */
+function firstPicture(): Promise<void> {
+  if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return Promise.resolve();
+  return new Promise((resolve) => { video.addEventListener("loadeddata", () => { resolve(); }, { once: true }); });
+}
+
 async function grab(crop: Crop): Promise<GrabbedFrame | null> {
-  if (video.videoWidth === 0) return null;
+  await firstPicture();
   const area = cropArea({ width: video.videoWidth, height: video.videoHeight }, crop);
   const canvas = new OffscreenCanvas(area.width, area.height);
   const context = canvas.getContext("2d");

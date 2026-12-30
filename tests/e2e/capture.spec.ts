@@ -44,3 +44,25 @@ test("a capture without a window says what is missing", async ({ app }) => {
   await page.getByRole("button", { name: "Capture", exact: true }).click();
   await expect(page.getByText("Choose the game window first")).toBeVisible();
 });
+test("a window that sends no picture yet can be chosen, and its first picture is captured", async ({ app }) => {
+  await app.prepare();
+  const page = await app.launch();
+  await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 640, height: 480, id: "still" });
+    document.body.append(canvas);
+    navigator.mediaDevices.getDisplayMedia = () => Promise.resolve(canvas.captureStream());
+  });
+  await app.chooseWindow(page);
+  await page.getByRole("button", { name: "Capture", exact: true }).click();
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { document.querySelector<HTMLCanvasElement>("#still")?.getContext("2d")?.fillRect(0, 0, 640, 480); });
+  await expect(page.getByText("My daughter…")).toBeVisible();
+});
+test("a window that cannot be captured is reported", async ({ app }) => {
+  await app.prepare();
+  const page = await app.launch();
+  await page.evaluate(() => { navigator.mediaDevices.getDisplayMedia = () => Promise.reject(new Error("gone")); });
+  await page.getByRole("button", { name: "Window…" }).click();
+  await page.getByRole("button", { name: "Test window" }).click();
+  await expect(page.getByText("This window could not be captured")).toBeVisible();
+});
