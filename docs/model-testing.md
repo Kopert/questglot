@@ -51,6 +51,7 @@ The test uses the prompt, the request and the checks of the app itself. It compa
 - **Misread:** the part of all characters that is wrong or missing. Spaces, quotation marks, and wide or narrow forms do not count.
   Text found in the picture without any text counts as wrong.
 - **Placed:** the part of all texts whose box is right: every edge is off by at most 4.5% of the picture's size.
+  A paragraph given as one block per line counts as read but not as placed.
 - **Answered:** the part of the requests with an answer that the app can use. More than 60 seconds counts as no answer.
 - **Seconds:** the typical time (median) of an answer.
 

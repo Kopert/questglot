@@ -1,1 +1,16 @@
-{ "date": null, "service": null, "models": [] }
+{
+  "date": "2026-12-30",
+  "service": "Nano-GPT",
+  "models": [
+    {"name": "deepseek/deepseek-v4.1-flash-1214", "group": "usable", "misread": 0, "placed": 0.715, "answered": 1, "seconds": 5.5, "note": "Reads and translates very well, but its boxes are often too wide"},
+    {"name": "mistralai/mistral-5-flash", "group": "recommended", "misread": 0.002, "placed": 0.97, "answered": 1, "seconds": 12.1, "note": null},
+    {"name": "meta/muse-ember-1.1", "group": "recommended", "misread": 0.002, "placed": 0.964, "answered": 1, "seconds": 10.1, "note": null},
+    {"name": "qwen/qwen3.8-flash", "group": "usable", "misread": 0.004, "placed": 0.869, "answered": 0.958, "seconds": 28.4, "note": "Slow"},
+    {"name": "nvidia/nemotron-3.5-super-vl", "group": "usable", "misread": 0.009, "placed": 0.806, "answered": 1, "seconds": 8.8, "note": "Misreads some Korean"},
+    {"name": "google/gemma-4-31b-it", "group": "usable", "misread": 0.013, "placed": 0.824, "answered": 0.958, "seconds": 3.8, "note": "Now and then a wrong character or an unusable answer"},
+    {"name": "qwen/qwen3.8-27b", "group": "not-recommended", "misread": 0.015, "placed": 0.712, "answered": 0.875, "seconds": 4, "note": "Some answers cannot be used, and some translations are wrong"},
+    {"name": "thinkingmachines/inkling-2-mini", "group": "usable", "misread": 0.019, "placed": 0.921, "answered": 1, "seconds": 6.3, "note": "Misreads some Korean so that the meaning changes"},
+    {"name": "xiaomi/mimo-v2.6-flash", "group": "usable", "misread": 0.038, "placed": 0.485, "answered": 1, "seconds": 30.5, "note": "Slow, and its boxes are often in the wrong place"},
+    {"name": "google/gemma-4-26b-a4b-it", "group": "usable", "misread": 0.038, "placed": 0.77, "answered": 1, "seconds": 8.8, "note": "Sometimes leaves out texts on full screens"}
+  ]
+}

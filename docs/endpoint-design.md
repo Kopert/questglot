@@ -63,6 +63,29 @@ related models differed widely.
 | google/gemma-4-26b-a4b-it | 17.5% | 31 of 34 | 15 s |
 | qwen/qwen3.8-flash (one of four timed out) | 0.0% | 27 of 27 | 21 s |
 
+## Results of the full test (2026-12-30)
+Ten of these models at Nano-GPT, eight pictures, three runs each, with the finished script. None of the 240 requests was refused.
+
+| Model | Group | Misread | Placed | Answered | Typical time |
+|---|---|---|---|---|---|
+| deepseek/deepseek-v4.1-flash-1214 | usable | 0.0% | 72% | 100% | 5.5 s |
+| mistralai/mistral-5-flash | recommended | 0.2% | 97% | 100% | 12.1 s |
+| meta/muse-ember-1.1 | recommended | 0.2% | 96% | 100% | 10.1 s |
+| qwen/qwen3.8-flash | usable | 0.4% | 87% | 96% | 28.4 s |
+| nvidia/nemotron-3.5-super-vl | usable | 0.9% | 81% | 100% | 8.8 s |
+| google/gemma-4-31b-it | usable | 1.3% | 82% | 96% | 3.8 s |
+| qwen/qwen3.8-27b | not recommended | 1.5% | 71% | 88% | 4 s |
+| thinkingmachines/inkling-2-mini | usable | 1.9% | 92% | 100% | 6.3 s |
+| xiaomi/mimo-v2.6-flash | usable | 3.8% | 48% | 100% | 30.5 s |
+| google/gemma-4-26b-a4b-it | usable | 3.8% | 77% | 100% | 8.8 s |
+
+- DeepSeek read every character and translated well. It is not recommended by the rules only because its boxes are too wide: fine for
+  reading below the picture, less so for the translation drawn over it.
+- Inkling 2 Mini has the numbers of a recommended model. It was moved down after reading the samples: in all three runs it read "missions
+  in progress" as "war missions" in Korean.
+- A paragraph that a model gives as one block per line counts as not placed, even when each line is in its place. This makes some
+  models, such as DeepSeek and Nemotron, look a little worse than they are.
+
 ## Choosing the translator
 **First start** asks what should translate, before anything is sent: "Claude Code" leads to the account choice that exists today,
 "An endpoint" to the fields below. Installations that already have a Claude folder are not asked.
