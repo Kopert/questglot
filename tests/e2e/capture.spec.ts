@@ -1,3 +1,4 @@
+import { capture as sample } from "../support/samples.ts";
 import { expect, test } from "./app.ts";
 
 test("pressing Capture shows the translation", async ({ app }) => {
@@ -38,11 +39,35 @@ test("picking a whole screen warns first", async ({ app }) => {
   await page.getByRole("button", { name: "Capture", exact: true }).click();
   await expect(page.getByText("My daughter…")).toBeVisible();
 });
-test("a capture without a window says what is missing", async ({ app }) => {
+test("Capture waits for a game and a window, and says so even with an old capture in view", async ({ app }) => {
+  await app.settings({ configDir: { mode: "own" } });
+  let page = await app.launch();
+  const button = () => page.getByRole("button", { name: "Capture", exact: true });
+  await expect(page.getByText("Name your game to begin")).toBeVisible();
+  await expect(button()).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Create" })).toBeDisabled();
+  await app.close();
   await app.prepare();
+  await app.store.addCapture("p1", sample("1"), new Uint8Array([1]));
+  page = await app.launch();
+  await expect(page.getByText("1 / 1")).toBeVisible();
+  await expect(button()).toBeDisabled();
+  await page.getByRole("button", { name: "Choose window" }).click();
+  await page.getByRole("button", { name: "Test window" }).click();
+  await expect(button()).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Choose window" })).toBeHidden();
+});
+test("the capture in view can be deleted, after a question", async ({ app }) => {
+  await app.prepare();
+  for (const id of ["1", "2"]) await app.store.addCapture("p1", sample(id), new Uint8Array([1]));
   const page = await app.launch();
-  await page.getByRole("button", { name: "Capture", exact: true }).click();
-  await expect(page.getByText("Choose the game window first")).toBeVisible();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Keep" }).click();
+  await expect(page.getByText("2 / 2")).toBeVisible();
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete it" }).click();
+  await expect(page.getByText("1 / 1")).toBeVisible();
+  await expect.poll(async () => (await app.store.loadCaptures("p1")).captures.map((c) => c.id)).toEqual(["1"]);
 });
 test("a window that sends no picture yet can be chosen, and its first picture is captured", async ({ app }) => {
   await app.prepare();

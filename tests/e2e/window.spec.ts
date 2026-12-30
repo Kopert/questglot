@@ -80,3 +80,16 @@ test("text from Claude is never treated as HTML", async ({ app }) => {
   await view(page).click();
   await expect(page.locator(".overlay")).toContainText("<b>x</b>");
 });
+
+test("the bottom row stays on one line at the first size", async ({ app }) => {
+  const page = await open(app, "ok");
+  await app.electron.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]?.setContentSize(460, 900); });
+  const usage = page.getByText("5h 21% · week 43%");
+  await expect(usage).toBeVisible();
+  expect((await usage.boundingBox())?.height).toBeLessThan(24);
+  const middle = async (name: RegExp): Promise<number> => {
+    const box = await page.locator("footer").getByRole("button", { name }).boundingBox();
+    return (box?.y ?? 0) + (box?.height ?? 0) / 2;
+  };
+  expect(Math.abs(await middle(/5h/) - await middle(/Settings/))).toBeLessThan(2);
+});

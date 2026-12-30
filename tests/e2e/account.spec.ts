@@ -17,9 +17,32 @@ test("the first start asks for an account and sends nothing before the choice", 
   await app.focus();
   expect(await app.claudeLog()).toBe("");
   await panel(page).getByRole("button", { name: /Separate folder/ }).click();
+  await expect(panel(page)).toContainText("You're logged in");
   await expect(panel(page)).toContainText("name@example.com");
-  await expect(panel(page)).toContainText(join(app.data, "claude"));
   expect(await app.claudeLog()).toContain(JSON.stringify(join(app.data, "claude")));
+});
+test("the first login ends with one clear step, without the choices from before", async ({ app }) => {
+  const bin = join(app.data, "bin");
+  await mkdir(bin);
+  await writeFile(join(bin, "konsole"), "#!/bin/sh\n");
+  await chmod(join(bin, "konsole"), 0o755);
+  app.env = { PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin` };
+  await app.claude("auth");
+  await app.settings({});
+  const page = await app.launch();
+  await panel(page).getByRole("button", { name: /Separate folder/ }).click();
+  await panel(page).getByRole("button", { name: "Log in" }).click();
+  await expect(panel(page)).toContainText("Waiting for the login");
+  await expect(panel(page).getByRole("button", { name: /Another folder/ })).toBeHidden();
+  await app.claude("ok");
+  await app.focus();
+  await expect(panel(page)).toContainText("You're logged in");
+  await expect(panel(page)).not.toContainText("Waiting for the login");
+  await expect(panel(page).getByRole("button")).toHaveText(["Continue"]);
+  await panel(page).getByRole("button", { name: "Continue" }).click();
+  await expect(panel(page)).toBeHidden();
+  await page.getByRole("button", { name: /Usage/ }).click();
+  await expect(panel(page).getByRole("button", { name: "Close" })).toBeVisible();
 });
 test("the computer's own account is used only when chosen", async ({ app }) => {
   await app.settings({});
@@ -53,9 +76,11 @@ test("a new, empty folder can be chosen and is not logged in", async ({ app }) =
   await mkdir(folder);
   await app.pickFolder(folder);
   await app.claude("auth");
+  await panel(page).getByRole("button", { name: "Change account…" }).click();
   await panel(page).getByRole("button", { name: /Another folder/ }).click();
   await expect(panel(page)).toContainText("Not logged in");
   await expect(panel(page)).toContainText(folder);
+  await expect(panel(page).getByRole("button", { name: /Another folder/ })).toBeHidden();
   await expect.poll(async () => (await app.store.loadSettings()).configDir).toEqual({ mode: "folder", path: folder });
 });
 test("logging in opens a terminal for the chosen folder, and translation continues after it", async ({ app }) => {

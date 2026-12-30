@@ -40,12 +40,13 @@ function windowText(part: UsageWindow | null | undefined): string {
 }
 
 function Login({ loggedIn }: { loggedIn: boolean }) {
+  // This component goes away once the login is done, and the message with it.
   const [answer, setAnswer] = useState<{ opened: boolean; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
   return (
     <>
       <button className={loggedIn ? "" : "primary"} onClick={() => { void bridge.login().then(setAnswer); }}>{loggedIn ? "Log in with another account" : "Log in"}</button>
-      {answer?.opened ? <p className="quiet">Log in in the window that opened, then come back here.</p> : null}
+      {answer?.opened ? <p className="quiet">Waiting for the login. Finish it in the window that opened, then come back here.</p> : null}
       {answer && !answer.opened ? (
         <>
           <p>No terminal program was found. Run this command yourself, then come back here:</p>
@@ -57,8 +58,17 @@ function Login({ loggedIn }: { loggedIn: boolean }) {
   );
 }
 
-export function AccountPanel({ state, onClose }: { state: AppState; onClose: () => void }) {
+export function AccountPanel({ state, firstStart, onClose }: { state: AppState; firstStart: boolean; onClose: () => void }) {
   const { account, folder, usage, accountChanged } = state;
+  const [changing, setChanging] = useState(false);
+  // Another folder or account means the change is done.
+  const login = `${folder.mode} ${folder.path ?? ""} ${account?.state === "ready" ? (account.email ?? "") : ""}`;
+  const [shownLogin, setShownLogin] = useState(login);
+  if (login !== shownLogin) {
+    setShownLogin(login);
+    setChanging(false);
+  }
+  const loggedIn = account?.state === "ready";
   if (folder.mode === "unset") {
     return (
       <section className="panel" aria-label="Claude account">
@@ -69,9 +79,22 @@ export function AccountPanel({ state, onClose }: { state: AppState; onClose: () 
       </section>
     );
   }
+  if (firstStart && loggedIn && !accountChanged) {
+    return (
+      <section className="panel" aria-label="Claude account">
+        <h2>You're logged in</h2>
+        <dl className="facts">
+          <dt>Account</dt><dd>{accountText(state)}</dd>
+          <dt>Plan</dt><dd>{account.plan ?? "unknown"}</dd>
+        </dl>
+        <p className="quiet">Click the account at the bottom of the main window to see your usage or to change it.</p>
+        <button className="primary" onClick={onClose}>Continue</button>
+      </section>
+    );
+  }
   return (
     <section className="panel" aria-label="Claude account">
-      <h2>Claude account</h2>
+      <h2>{firstStart ? "Log in to Claude" : "Claude account"}</h2>
       {accountChanged ? (
         <div className="notice">
           <p>A different account is logged in than before. Translation waits until you confirm it.</p>
@@ -80,10 +103,9 @@ export function AccountPanel({ state, onClose }: { state: AppState; onClose: () 
       ) : null}
       <dl className="facts">
         <dt>Account</dt><dd>{accountText(state)}</dd>
-        {account?.state === "ready" ? <><dt>Plan</dt><dd>{account.plan ?? "unknown"}</dd></> : null}
+        {loggedIn ? <><dt>Plan</dt><dd>{account.plan ?? "unknown"}</dd></> : null}
         <dt>Folder</dt><dd>{folder.path ?? "Claude Code's normal one"}</dd>
-        <dt>5 hours</dt><dd>{windowText(usage?.fiveHour)}</dd>
-        <dt>Week</dt><dd>{windowText(usage?.week)}</dd>
+        {loggedIn ? <><dt>5 hours</dt><dd>{windowText(usage?.fiveHour)}</dd><dt>Week</dt><dd>{windowText(usage?.week)}</dd></> : null}
         {usage ? <><dt /><dd className="quiet">As of {clock(usage.receivedAt)}</dd></> : null}
       </dl>
       {account?.state === "noClaude" ? (
@@ -91,14 +113,20 @@ export function AccountPanel({ state, onClose }: { state: AppState; onClose: () 
           <p>Claude Code was not found on this computer.</p>
           <button onClick={() => { void bridge.command({ type: "open-install-page" }); }}>How to install it</button>
         </div>
-      ) : <Login loggedIn={account?.state === "ready"} />}
+      ) : loggedIn || !account ? null : <Login loggedIn={false} />}
       <div className="row">
         <button onClick={() => { void bridge.command({ type: "check-account" }); }}>Check again</button>
-        {account?.state === "ready" ? <button onClick={() => { void bridge.command({ type: "refresh-usage" }); }}>Refresh usage</button> : null}
+        {loggedIn ? <button onClick={() => { void bridge.command({ type: "refresh-usage" }); }}>Refresh usage</button> : null}
+        <button aria-expanded={changing} onClick={() => { setChanging(!changing); }}>Change account…</button>
         <button onClick={onClose}>Close</button>
       </div>
-      <h3>Change folder</h3>
-      <FolderChoices mode={folder.mode} />
+      {changing ? (
+        <>
+          {loggedIn ? <Login loggedIn /> : null}
+          <h3>Where the login is kept</h3>
+          <FolderChoices mode={folder.mode} />
+        </>
+      ) : null}
     </section>
   );
 }

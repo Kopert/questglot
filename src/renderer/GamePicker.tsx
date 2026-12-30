@@ -18,7 +18,7 @@ export function GamePicker({ state }: { state: AppState }) {
         setNaming(false);
       }}>
         <input aria-label="Name of the game" placeholder="Name of the game" maxLength={100} value={name} onChange={(event) => { setName(event.target.value); }} />
-        <button className="primary">Create</button>
+        <button className="primary" disabled={name.trim() === ""}>Create</button>
         {state.profile ? <button type="button" onClick={() => { setNaming(false); }}>Cancel</button> : null}
       </form>
     );

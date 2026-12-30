@@ -2,7 +2,10 @@ import { useState } from "react";
 import type { AppState } from "../shared/state.ts";
 import type { Profile } from "../shared/types.ts";
 import { bridge } from "./bridge.ts";
+import { run } from "./ActionBar.tsx";
+import { CaptureView } from "./CaptureView.tsx";
 import { CropSettings } from "./CropSettings.tsx";
+import { DeleteCapture } from "./DeleteCapture.tsx";
 import { FactSettings } from "./FactSettings.tsx";
 import { Field } from "./Field.tsx";
 import { ShortcutSettings } from "./ShortcutSettings.tsx";
@@ -14,10 +17,12 @@ function Confirmed({ ask, warning, confirm, onConfirm }: { ask: string; warning:
   const [asking, setAsking] = useState(false);
   if (!asking) return <button onClick={() => { setAsking(true); }}>{ask}</button>;
   return (
-    <div className="notice">
+    <div className="notice stacked">
       <p>{warning}</p>
-      <button onClick={() => { setAsking(false); onConfirm(); }}>{confirm}</button>
-      <button onClick={() => { setAsking(false); }}>Keep</button>
+      <div className="row">
+        <button onClick={() => { setAsking(false); onConfirm(); }}>{confirm}</button>
+        <button onClick={() => { setAsking(false); }}>Keep</button>
+      </div>
     </div>
   );
 }
@@ -48,9 +53,16 @@ function GameSettings({ state, profile }: { state: AppState; profile: Profile })
       <section>
         <h3>History</h3>
         {capture ? (
-          <Confirmed key={capture.id} ask={`Delete the capture on screen (${String(index + 1)} / ${String(count)})`} warning="Its picture and translation are deleted. This cannot be undone."
-            confirm="Delete it" onConfirm={() => { void bridge.command({ type: "delete-capture", id: capture.id }); }} />
-        ) : null}
+          <>
+            <CaptureView capture={capture} overlay={state.overlay} />
+            <div className="browse">
+              <button aria-label="Previous" disabled={index <= 0} onClick={() => { run("previous"); }}>‹</button>
+              <span>{`${String(index + 1)} / ${String(count)}`}</span>
+              <button aria-label="Next" disabled={index >= count - 1} onClick={() => { run("next"); }}>›</button>
+              <DeleteCapture key={capture.id} capture={capture} />
+            </div>
+          </>
+        ) : <p className="quiet">No captures yet.</p>}
         <Confirmed key={profile.id} ask="Delete this game" warning={`“${profile.name}”, its facts and ${String(count)} captures are deleted. This cannot be undone.`}
           confirm="Delete with all captures" onConfirm={() => { void bridge.command({ type: "delete-profile", id: profile.id }); }} />
       </section>

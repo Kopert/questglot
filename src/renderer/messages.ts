@@ -10,6 +10,12 @@ export const PROBLEMS: Record<Problem, string> = {
   "save-failed": "The capture could not be saved. Is the disk full?",
 };
 
+export const MISSING = {
+  account: "Choose a Claude account to begin.",
+  game: "Name your game to begin.",
+  window: "Choose the game window to capture from.",
+};
+
 export function failureText(failure: Failure | null): string {
   switch (failure?.kind) {
     case "malformed": return "Claude's answer could not be read.";

@@ -40,7 +40,7 @@ test("profiles keep separate histories and can be renamed and deleted", async ({
   expect(await app.store.listProfiles()).toHaveLength(2);
   await settings(page).getByRole("button", { name: "Delete with all captures" }).click();
   await expect(games(page).locator("option:checked")).toHaveText("Test game");
-  await expect(page.getByText("1 / 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 / 1", { exact: true }).first()).toBeVisible();
   expect(await app.store.listProfiles()).toHaveLength(1);
 });
 test("languages are saved, and an empty source language means automatic", async ({ app }) => {
@@ -89,13 +89,19 @@ test("facts can be added, edited and deleted, and an edited one is locked", asyn
   await expect(settings(page)).toContainText("There is no room for this fact");
   await expect(facts.getByRole("listitem")).toHaveCount(1);
 });
-test("the capture on screen can be deleted", async ({ app }) => {
+test("captures can be looked through and deleted", async ({ app }) => {
   await app.prepare();
-  for (const id of ["1", "2"]) await app.store.addCapture("p1", sample(id), png);
+  for (const id of ["1", "2", "3"]) await app.store.addCapture("p1", sample(id), png);
   const page = await open(app);
-  await settings(page).getByRole("button", { name: "Delete the capture on screen (2 / 2)" }).click();
-  await settings(page).getByRole("button", { name: "Delete it" }).click();
-  await expect.poll(async () => (await app.store.loadCaptures("p1")).captures.map((c) => c.id)).toEqual(["1"]);
+  await expect(settings(page)).toContainText("3 / 3");
+  await settings(page).getByRole("button", { name: "Previous" }).click();
+  await expect(settings(page)).toContainText("2 / 3");
+  await settings(page).getByRole("button", { name: "Delete", exact: true }).click();
+  const [question, yes] = [settings(page).getByText("Delete this capture?"), settings(page).getByRole("button", { name: "Delete it" })];
+  expect((await yes.boundingBox())?.height).toBeLessThan(40);
+  expect((await question.boundingBox())?.height).toBeLessThan(40);
+  await yes.click();
+  await expect.poll(async () => (await app.store.loadCaptures("p1")).captures.map((c) => c.id)).toEqual(["1", "3"]);
 });
 test("model and Claude path are saved and used", async ({ app }) => {
   await app.prepare();

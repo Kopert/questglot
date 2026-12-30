@@ -44,12 +44,19 @@ footer { border-top: 1px solid var(--line); color: var(--quiet); font-size: 13px
 .actions { flex: none; padding: 10px 12px 8px; }
 .buttons { display: flex; gap: 8px; }
 .buttons .primary { flex: 1; }
-.count { color: var(--quiet); font-size: 13px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.count { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; color: var(--quiet); font-size: 13px; margin-top: 6px; font-variant-numeric: tabular-nums; }
 
 .notice {
   flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 12px 8px; padding: 7px 10px;
   border-left: 3px solid var(--warning); background: var(--raised); font-size: 14px;
 }
+.notice button { flex: none; white-space: nowrap; }
+.stacked { display: grid; justify-content: stretch; margin: 0; }
+.small { padding: 1px 9px; font-size: 13px; }
+.question { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.browse { width: 100%; display: flex; align-items: center; gap: 8px; }
+.browse > :last-child { margin-left: auto; }
+.usage { flex: none; white-space: nowrap; }
 .text { flex: 1; min-height: 80px; overflow: auto; padding: 12px; border-top: 1px solid var(--line); }
 .block + .block { margin-top: 12px; }
 .original { color: var(--quiet); white-space: pre-wrap; }
@@ -67,7 +74,7 @@ h3 { font-size: 14px; color: var(--quiet); font-weight: 500; }
 .source img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; background: #000; }
 .source span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.plain { flex: 1; display: flex; justify-content: space-between; gap: 8px; min-width: 0; padding: 2px 4px; border-color: transparent; background: none; }
+.plain { flex: 1; display: flex; justify-content: space-between; gap: 8px; min-width: 0; padding: 2px 4px; border-color: transparent; background: none; text-align: left; }
 .choices { width: 100%; display: grid; gap: 8px; }
 .choice { display: grid; gap: 2px; padding: 10px 12px; text-align: left; }
 .choice[aria-pressed="true"] { background: var(--raised); color: var(--text); font-weight: inherit; box-shadow: inset 3px 0 var(--accent); }

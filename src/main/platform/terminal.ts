@@ -30,8 +30,8 @@ export function terminalCommand(options: Login & { available: readonly string[] 
   if (platform === "win32") {
     return {
       file: "cmd.exe",
-      // "start" gives Claude Code its own window, and /k keeps that open so errors can be read.
-      args: ["/d", "/s", "/c", `"start "Claude Code" cmd.exe /k ""${claudePath}" auth login""`],
+      // "start" gives Claude Code its own window. It closes after the login, but stays open after an error so that can be read.
+      args: ["/d", "/s", "/c", `"start "Claude Code" cmd.exe /c ""${claudePath}" auth login || pause""`],
       env: configDir === null ? {} : { CLAUDE_CONFIG_DIR: configDir },
     };
   }
