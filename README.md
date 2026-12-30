@@ -13,3 +13,5 @@ drawn over the picture. It is meant for playing games in languages you don't rea
 
 It will need [Claude Code](https://claude.com/claude-code) installed and signed in to your own Claude account.
 Questglot is not made or endorsed by Anthropic.
+
+Licensed under the [MIT licence](LICENSE).

@@ -180,6 +180,7 @@ on Wayland the checkbox is disabled with an explanation.
 - CI on GitHub: checks and tests on Linux for each push, cancelling outdated runs and skipping documentation-only
   changes. Windows tests and both packages only for releases or on demand.
 - The README says at the top, from the first commit, that the app is developed by AI agents.
+- The licence is MIT, confirmed by the user.
 
 ## Order of work
 1. A small throwaway test on Windows: capture, shortcuts, Claude Code in the background. If it fails, this design changes.
@@ -189,7 +190,6 @@ on Wayland the checkbox is disabled with an explanation.
 5. Packaging, CI and README.
 
 ## Still open
-- **Licence.** MIT was suggested; the user has not confirmed it.
 - Whether Pro limits suffice for long sessions. The usage display will show it in practice.
 
 ## Left to the builder
