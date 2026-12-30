@@ -81,7 +81,8 @@ One vertical window, freely resizable. The capture takes the full width, so a wi
 - On Windows the app asks the system where the content of the window begins, and cuts off title bar, menu bar and borders.
   More can be cut off by hand, per profile. On Linux the desktop does not say which window was picked, so cropping is by hand.
   Cropped captures are what Claude sees.
-- A capture identical to the one before it is not translated again **(proposed)**.
+- A capture identical to the one before it is not translated again **(proposed)**, and the window says so.
+- The picture is shown as soon as it is taken, before it is encoded and saved, which can take a second for large pictures.
 - If the game window closes, the app says so and offers the picker.
 
 ## Queue and history

@@ -70,6 +70,7 @@ export class Controller {
   #urlError: string | null = null;
   #onTopPossible: boolean;
   #streaming = false;
+  #repeats = 0;
   #frame: WindowFrame | null = null;
   #measuring: Promise<void> | null = null;
   #tryingShortcuts = false;
@@ -113,6 +114,7 @@ export class Controller {
       accountChanged: this.#accountChanged,
       usage: this.#usage,
       streaming: this.#streaming,
+      repeats: this.#repeats,
       frame: this.#frame,
       onTop: this.settings.onTop,
       onTopPossible: this.#onTopPossible,
@@ -155,6 +157,7 @@ export class Controller {
   }
 
   async run(action: Action): Promise<ActionReply> {
+    if (action !== "capture") this.#repeats = 0;
     const reply = await this.#act(action);
     if (!reply.ok) this.#problem = reply.reason;
     else if (this.#problem !== "window-closed") this.#problem = null;
@@ -184,7 +187,10 @@ export class Controller {
       const frame = await picture;
       if (!frame || this.#queue.profile?.id !== profile.id) return { ok: false, reason: "no-picture" };
       try {
-        await this.#queue.add(frame.png, { width: frame.width, height: frame.height });
+        const last = this.#queue.captures.at(-1);
+        const isRetry = last?.state === "failed";
+        const capture = await this.#queue.add(frame.png, { width: frame.width, height: frame.height });
+        this.#repeats = capture.id === last?.id && !isRetry ? this.#repeats + 1 : 0;
         return { ok: true };
       } catch {
         return { ok: false, reason: "save-failed" };

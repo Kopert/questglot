@@ -84,6 +84,13 @@ up to 9 in parallel. Output: source, English, pixel box, new facts, note. Median
 - Always on top: Electron's `alwaysOnTop` does nothing on Wayland, though `isAlwaysOnTop()` returns true. A one-line KWin
   script loaded over D-Bus (`org.kde.kwin.Scripting`) that sets `keepAbove` worked, both on and off (isolated session).
 
+## Slow and skipped captures on Plasma (2026-12-30, real app in an isolated session)
+- Chromium encodes a canvas on the page only while the page is idle, and gives up waiting after a second. After a mouse click
+  this took 1.0 to 1.35 s for a detailed 2300x1328 picture, without a click 0.3 s. So the app encodes in a worker.
+- KDE's stream was current: a capture 50 ms after a change on screen always had the new picture.
+- Presses of the shortcut all arrived. The ones that seemed lost gave exactly the same picture as before. A click on Capture
+  usually gives another picture, because the game's title bar changes its colour when the game loses the focus.
+
 ## Windows test (2026-12-29, Electron 45.8.2 throwaway app, run by the user)
 - Built on Linux with `electron-builder --win portable`; neither Wine nor a Windows runner was needed.
   The user unpacked the `.exe` and ran the files inside, as with a `.zip`. Running the self-unpacking `.exe` itself was not

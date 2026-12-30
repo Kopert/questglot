@@ -30,10 +30,10 @@ function Content({ capture }: { capture: Capture }) {
   );
 }
 
-export function TextPanel({ capture }: { capture: Capture | null }) {
+export function TextPanel({ capture, isNew }: { capture: Capture | null; isNew: boolean }) {
   return (
     <section className="text" aria-label="Text">
-      {capture ? <Content key={capture.id} capture={capture} /> : <p className="quiet">Captures and their translations appear here.</p>}
+      {isNew ? <p className="quiet">Waiting…</p> : capture ? <Content key={capture.id} capture={capture} /> : <p className="quiet">Captures and their translations appear here.</p>}
     </section>
   );
 }

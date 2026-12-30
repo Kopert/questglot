@@ -2,6 +2,8 @@ import { cropArea, totalCrop } from "../core/crop.ts";
 import type { GrabbedFrame } from "../shared/bridge.ts";
 import type { Crop, WindowFrame } from "../shared/types.ts";
 import { bridge } from "./bridge.ts";
+import { encodePng } from "./encode.ts";
+import { identifyShot, showShot } from "./shot.ts";
 
 // The video stays in the page, invisible: that keeps its last picture available, also when the game stands still.
 const video = document.createElement("video");
@@ -49,7 +51,10 @@ async function grab(crop: Crop, frame: WindowFrame | null): Promise<GrabbedFrame
   const context = canvas.getContext("2d");
   if (!context) return null;
   context.drawImage(video, area.x, area.y, area.width, area.height, 0, 0, area.width, area.height);
-  const png = new Uint8Array(await (await canvas.convertToBlob({ type: "image/png" })).arrayBuffer());
+  const shot = showShot(canvas);
+  const png = await encodePng(canvas);
+  if (!png) return null;
+  await identifyShot(shot, png);
   return { png, width: area.width, height: area.height };
 }
 

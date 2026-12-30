@@ -4,10 +4,11 @@ import type { AppState } from "../shared/state.ts";
 import { AccountPanel, accountText } from "./AccountPanel.tsx";
 import { ActionBar } from "./ActionBar.tsx";
 import { bridge } from "./bridge.ts";
-import { CaptureView } from "./CaptureView.tsx";
+import { CaptureView, ShotView } from "./CaptureView.tsx";
 import { GamePicker } from "./GamePicker.tsx";
 import { MISSING, pauseText, PROBLEMS, usageText } from "./messages.ts";
 import { Settings } from "./Settings.tsx";
+import { useShot } from "./shot.ts";
 import { startStream } from "./stream.ts";
 import { TextPanel } from "./TextPanel.tsx";
 import { useAppState } from "./use-app-state.ts";
@@ -45,6 +46,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState<boolean | null>(null);
   const [firstStart, setFirstStart] = useState(false);
+  const { shot, isNew } = useShot(state);
   if (!state) return null;
   // On the first start the panel is open, and stays open after the choice to show what came of it.
   if (accountOpen === null) {
@@ -65,12 +67,12 @@ export function App() {
       {settingsOpen ? <Settings state={state} onClose={() => { setSettingsOpen(false); }} /> : null}
       {accountOpen ? <AccountPanel state={state} firstStart={firstStart} onClose={() => { setAccountOpen(false); setFirstStart(false); }} /> : null}
       {sources ? <WindowPicker sources={sources} onClose={() => { setSources(null); }} /> : null}
-      {state.capture
-        ? <CaptureView capture={state.capture} overlay={state.overlay} />
+      {shot && isNew ? <ShotView picture={shot.picture} /> : state.capture
+        ? <CaptureView capture={state.capture} overlay={state.overlay} shot={shot} />
         : <div className="picture empty">{state.streaming && state.profile ? "Ready to capture" : "No captures yet"}</div>}
       <ActionBar state={state} />
       <Notices state={state} onAccount={() => { setAccountOpen(true); }} onWindow={() => { void pickWindow(); }} />
-      <TextPanel capture={state.capture} />
+      <TextPanel capture={state.capture} isNew={isNew} />
       <footer>
         <button className="plain" title="Claude account and usage" onClick={() => { setAccountOpen(true); }}>
           <span className="usage">{usageText(state.usage)}</span>

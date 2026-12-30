@@ -33,7 +33,7 @@ footer { border-top: 1px solid var(--line); color: var(--quiet); font-size: 13px
 .account { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .picture { position: relative; flex: none; margin: 0 auto; background: #000; overflow: hidden; }
-.picture img { display: block; width: 100%; height: 100%; }
+.picture img, .picture canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .picture.empty { width: 100%; aspect-ratio: 4 / 3; max-height: calc(100vh - 270px); display: grid; place-items: center; color: var(--quiet); }
 .overlay {
   position: absolute; padding: 1px 4px; background: #101218; color: #fff; line-height: 1.2; overflow: hidden;
@@ -115,6 +115,8 @@ code { display: block; width: 100%; padding: 8px; background: #000; border-radiu
 .shortcut p { width: 100%; }
 .shortcut > :not(.flash) { position: relative; }
 .flash { position: absolute; inset: 0; border-radius: 5px; background: var(--accent); opacity: 0; animation: flash 0.9s ease-out; }
+.repeat { margin-right: auto; padding: 0 6px; border-radius: 5px; animation: glow 0.9s ease-out; }
+@keyframes glow { from { background: var(--accent); color: #1b1507; } }
 @keyframes flash { from { opacity: 0.55; } to { opacity: 0; } }
 kbd { padding: 3px 8px; border: 1px solid var(--line); border-radius: 5px; background: #000; font: inherit; }
 .warning { color: var(--warning); }

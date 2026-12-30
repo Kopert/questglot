@@ -32,6 +32,8 @@ export interface AppState {
   accountChanged: boolean;
   usage: Usage | null;
   streaming: boolean;
+  /** How often in a row the picture was the same as the last capture. Zero after anything else. */
+  repeats: number;
   /** The measured frame of the game window, or null when it is not known. */
   frame: WindowFrame | null;
   onTop: boolean;

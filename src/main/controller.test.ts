@@ -122,6 +122,36 @@ describe("capture", () => {
   });
 });
 
+describe("the same picture again", () => {
+  test("is reported each time, until another action", async () => {
+    await prepare();
+    await controller.run("capture");
+    await done().toBe("done");
+    expect(controller.state.repeats).toBe(0);
+    frames = 0;
+    await controller.run("capture");
+    expect(controller.state).toMatchObject({ count: 1, repeats: 1 });
+    frames = 0;
+    await controller.run("capture");
+    expect(controller.state).toMatchObject({ count: 1, repeats: 2 });
+    await controller.run("view");
+    expect(controller.state.repeats).toBe(0);
+    frames = 0;
+    await controller.run("capture");
+    await controller.run("capture");
+    expect(controller.state).toMatchObject({ count: 2, repeats: 0 });
+  });
+  test("is not reported when it tries a failed one again", async () => {
+    await prepare();
+    translators[0]?.translator.answers.push({ ok: false, failure: { kind: "malformed" } }, { ok: false, failure: { kind: "malformed" } });
+    await controller.run("capture");
+    await done().toBe("failed");
+    frames = 0;
+    await controller.run("capture");
+    expect(controller.state).toMatchObject({ count: 1, repeats: 0 });
+    await done().toBe("done");
+  });
+});
 describe("looking at captures", () => {
   test("previous and next move, and a new capture only shows when following", async () => {
     await prepare();

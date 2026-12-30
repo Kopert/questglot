@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Block, Capture } from "../shared/types.ts";
 import { bridge } from "./bridge.ts";
+import type { Shot } from "./shot.ts";
 import { layoutOverlay, type Measure } from "./overlay-layout.ts";
 
 /** Measures with a hidden element that has the same style as the real ones, so both wrap in the same places. */
@@ -50,8 +51,21 @@ function Overlay({ blocks, capture, width }: { blocks: readonly Block[]; capture
   ));
 }
 
-/** The picture, as wide as the window allows while the buttons and some text stay visible. */
-export function CaptureView({ capture, overlay }: { capture: Capture; overlay: boolean }) {
+const sizes = (width: number, height: number) => ({ aspectRatio: String(width / height), width: `min(100%, calc((100vh - 270px) * ${String(width / height)}))` });
+
+/** A picture that was just taken, before it is saved. */
+export function ShotView({ picture }: { picture: OffscreenCanvas }) {
+  return <div className="picture" style={sizes(picture.width, picture.height)}><ShotPicture picture={picture} /></div>;
+}
+
+function ShotPicture({ picture }: { picture: OffscreenCanvas }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => { canvas.current?.getContext("2d")?.drawImage(picture, 0, 0); }, [picture]);
+  return <canvas key={`${String(picture.width)}x${String(picture.height)}`} ref={canvas} width={picture.width} height={picture.height} />;
+}
+
+/** The picture, as wide as the window allows while the buttons and some text stay visible. `shot` is what the page itself still has of it. */
+export function CaptureView({ capture, overlay, shot = null }: { capture: Capture; overlay: boolean; shot?: Shot | null }) {
   const url = useImage(capture.id);
   const frame = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -62,9 +76,9 @@ export function CaptureView({ capture, overlay }: { capture: Capture; overlay: b
     observer.observe(element);
     return () => { observer.disconnect(); };
   }, []);
-  const ratio = capture.width / capture.height;
   return (
-    <div ref={frame} className="picture" style={{ aspectRatio: String(ratio), width: `min(100%, calc((100vh - 270px) * ${String(ratio)}))` }}>
+    <div ref={frame} className="picture" style={sizes(capture.width, capture.height)}>
+      {shot?.hash === capture.hash ? <ShotPicture picture={shot.picture} /> : null}
       {url ? <img src={url} alt="Capture" /> : null}
       {overlay && width > 0 && capture.result ? <Overlay blocks={capture.result.blocks} capture={capture} width={width} /> : null}
     </div>

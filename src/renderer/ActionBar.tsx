@@ -18,6 +18,7 @@ export function ActionBar({ state }: { state: AppState }) {
       </div>
       <div className="count">
         <span>{`${String(index + 1)} / ${String(count)}${waiting > 0 ? ` · ${String(waiting)} waiting` : ""}`}</span>
+        {state.repeats > 0 ? <span key={state.repeats} className="repeat" role="status" title="It was not translated again.">Same picture as before</span> : null}
         {capture ? <DeleteCapture key={capture.id} capture={capture} /> : null}
       </div>
       {damaged > 0 ? <p className="count">{`${String(damaged)} damaged ${damaged === 1 ? "capture was" : "captures were"} skipped`}</p> : null}

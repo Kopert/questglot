@@ -1,5 +1,6 @@
+import type { Page } from "@playwright/test";
 import { capture as sample } from "../support/samples.ts";
-import { expect, test } from "./app.ts";
+import { expect, test, type App } from "./app.ts";
 
 test("pressing Capture shows the translation", async ({ app }) => {
   await app.prepare();
@@ -99,4 +100,74 @@ test("switching the view moves no button", async ({ app }) => {
   await page.getByRole("button", { name: "View" }).click();
   await expect(page.getByRole("button", { name: "View" })).toHaveAttribute("aria-pressed", "true");
   expect(await places()).toEqual(before);
+});
+/** Replaces the game window with a picture that changes only when told to. */
+async function stillGame(app: App, page: Page): Promise<(colour: string) => Promise<void>> {
+  await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 640, height: 1060, id: "still" });
+    document.body.append(canvas);
+    navigator.mediaDevices.getDisplayMedia = () => Promise.resolve(canvas.captureStream());
+  });
+  await app.chooseWindow(page);
+  return async (colour) => {
+    await page.evaluate((fill) => {
+      const context = document.querySelector<HTMLCanvasElement>("#still")?.getContext("2d");
+      if (context) { context.fillStyle = fill; context.fillRect(0, 0, 640, 1060); }
+    }, colour);
+    await page.waitForTimeout(300);
+  };
+}
+test("the picture shows as soon as it is taken, without the text of the one before", async ({ app }) => {
+  await app.prepare();
+  const page = await app.launch();
+  const paint = await stillGame(app, page);
+  await paint("red");
+  await page.getByRole("button", { name: "Capture", exact: true }).click();
+  await expect(page.getByText("My daughter…")).toBeVisible();
+  await paint("blue");
+  await page.evaluate(() => {
+    // Every picture is hashed before it is handed over, so this holds it back.
+    const { subtle } = crypto;
+    const digest = subtle.digest.bind(subtle);
+    subtle.digest = async (...options) => {
+      await new Promise<void>((resolve) => { window.addEventListener("go on", () => { resolve(); }, { once: true }); });
+      return digest(...options);
+    };
+  });
+  await page.getByRole("button", { name: "Capture", exact: true }).click();
+  const colour = () => page.evaluate(() => {
+    const shown = document.querySelector<HTMLCanvasElement>(".picture canvas");
+    return shown ? [...shown.getContext("2d")?.getImageData(5, 5, 1, 1).data ?? []] : null;
+  });
+  await expect.poll(colour).toEqual([0, 0, 255, 255]);
+  await expect(page.getByText("My daughter…")).toBeHidden();
+  expect((await app.store.loadCaptures("p1")).captures).toHaveLength(1);
+  await page.evaluate(() => { window.dispatchEvent(new Event("go on")); });
+  await expect(page.getByText("2 / 2")).toBeVisible();
+  await expect(page.getByText("My daughter…")).toBeVisible();
+});
+test("a repeated picture is not translated again, and says so", async ({ app }) => {
+  await app.prepare();
+  const page = await app.launch();
+  const paint = await stillGame(app, page);
+  await paint("red");
+  const button = page.getByRole("button", { name: "Capture", exact: true });
+  await button.click();
+  await expect(page.getByText("My daughter…")).toBeVisible();
+  await button.click();
+  await expect(page.getByText("Same picture as before")).toBeVisible();
+  await expect(page.getByText("My daughter…")).toBeVisible();
+  await expect(page.getByText("1 / 1")).toBeVisible();
+  await paint("blue");
+  await button.click();
+  await expect(page.getByText("2 / 2")).toBeVisible();
+  await expect(page.getByText("Same picture as before")).toBeHidden();
+});
+test("pictures are not encoded on the page, where Chromium delays that by a second after a click", async ({ app }) => {
+  await app.prepare();
+  const page = await app.launch();
+  await page.evaluate(() => { OffscreenCanvas.prototype.convertToBlob = () => Promise.reject(new Error("on the page")); });
+  await app.chooseWindow(page);
+  await page.getByRole("button", { name: "Capture", exact: true }).click();
+  await expect(page.getByText("My daughter…")).toBeVisible();
 });
