@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from "vitest";
 import { FakeTranslator } from "../../tests/support/fake-translator.ts";
 import { Store } from "../core/store.ts";
+import type { KeyState } from "../shared/state.ts";
+import type { ModelList } from "../shared/tested-models.ts";
 import type { AccountStatus, Crop, WindowFrame } from "../shared/types.ts";
 import { Controller, type Frame } from "./controller.ts";
 
@@ -11,6 +13,8 @@ const ready = (email: string | null = "a@example.com"): AccountStatus => ({ stat
 let root: string;
 let store: Store;
 let account: AccountStatus;
+let endpoints: { options: { address: string; key: string | null; model: string }; translator: FakeTranslator; stop: MockInstance<() => Promise<void>> }[];
+let savedKey: string | null;
 let translators: { configDir: string | null; model: string; translator: FakeTranslator; stop: MockInstance<() => Promise<void>> }[];
 let frames: number;
 let controller: Controller;
@@ -25,12 +29,25 @@ const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeo
 const measureFrame = vi.fn((): Promise<WindowFrame | null> => Promise.resolve(null));
 const readAccount = vi.fn((_path: string, _folder: string | null) => Promise.resolve(account));
 
+const findClaude = vi.fn(() => Promise.resolve("/bin/claude"));
+const listModels = vi.fn((_connection: { address: string; key: string | null }): Promise<ModelList> => Promise.resolve({ ok: false, message: "No list" }));
+const keyFile = {
+  state: "none" as KeyState,
+  load: vi.fn(() => Promise.resolve(savedKey)),
+  save: vi.fn((key: string | null) => { savedKey = key; keyFile.state = key === null ? "none" : "encrypted"; return Promise.resolve(); }),
+};
+
 function make(): Controller {
   return new Controller({
     store, dataFolder: root, grab, measureFrame, urls, shortcuts, setOnTop, system, onTopPossible: true, resize: (png) => Promise.resolve(png), now: () => 1_800_000_000_000,
-    findClaude: () => Promise.resolve("/bin/claude"), readAccount,
+    findClaude, readAccount, keyFile, listModels,
     openLogin: () => Promise.resolve({ opened: true, text: "claude" }),
-    makeTranslator: ({ configDir, model }) => {
+    makeEndpoint: (options) => {
+      const translator = new FakeTranslator();
+      endpoints.push({ options, translator, stop: vi.spyOn(translator, "stop") });
+      return translator;
+    },
+    makeClaude: ({ configDir, model }) => {
       const translator = new FakeTranslator();
       const stop = vi.spyOn(translator, "stop");
       translators.push({ configDir, model, translator, stop });
@@ -43,6 +60,13 @@ beforeEach(async () => {
   store = new Store(root);
   account = ready();
   translators = [];
+  endpoints = [];
+  savedKey = null;
+  keyFile.state = "none";
+  keyFile.load.mockClear();
+  keyFile.save.mockClear();
+  findClaude.mockClear();
+  listModels.mockClear();
   frames = 0;
   grab.mockClear();
   shortcuts.load.mockClear();
@@ -554,5 +578,157 @@ describe("account", () => {
     await prepare();
     controller.resume();
     expect(controller.state.queue).toMatchObject({ reason: "auth" });
+  });
+});
+
+describe("an endpoint", () => {
+  const KEY = "sk-secret-1234";
+  async function useEndpoint(): Promise<void> {
+    await controller.setTranslator("endpoint");
+    await controller.setEndpoint({ address: "https://a.example/v1", model: "m1" });
+    await controller.setEndpointKey(KEY);
+    await controller.createProfile("Game");
+    controller.setStreaming(true);
+    await pause(0);
+  }
+  const options = () => endpoints.at(-1)?.options;
+
+  test("translates, and Claude Code is left alone", async () => {
+    await useEndpoint();
+    await controller.run("capture");
+    await done().toBe("done");
+    expect(options()).toMatchObject({ address: "https://a.example/v1", key: KEY, model: "m1" });
+    await controller.checkAccountAfterFocus();
+    await controller.checkAccount();
+    expect(findClaude).not.toHaveBeenCalled();
+    expect(readAccount).not.toHaveBeenCalled();
+    expect(translators).toEqual([]);
+    expect(controller.state).toMatchObject({ translator: "endpoint", endpoint: { address: "https://a.example/v1", host: "a.example", model: "m1", key: "encrypted", isOpen: false } });
+  });
+  test("works without a key, but not without an address and a model", async () => {
+    await controller.createProfile("Game");
+    controller.setStreaming(true);
+    await controller.setTranslator("endpoint");
+    expect(await controller.run("capture")).toEqual({ ok: false, reason: "no-endpoint" });
+    await controller.setEndpoint({ address: "localhost:1234/v1" });
+    expect(await controller.run("capture")).toEqual({ ok: false, reason: "no-endpoint" });
+    expect(endpoints).toEqual([]);
+    await controller.setEndpoint({ model: "m1" });
+    expect(await controller.run("capture")).toEqual({ ok: true });
+    await done().toBe("done");
+    expect(options()).toMatchObject({ address: "http://localhost:1234/v1", key: null });
+  });
+  test("is there again after a restart, with its key", async () => {
+    await useEndpoint();
+    const again = make();
+    await again.start();
+    expect(options()).toMatchObject({ key: KEY, model: "m1" });
+    await again.stop();
+  });
+  test("is not asked for its key while Claude Code translates", async () => {
+    await prepare();
+    const again = make();
+    await again.start();
+    expect(keyFile.load).not.toHaveBeenCalled();
+    await again.stop();
+  });
+  test("takes over a capture that Claude was translating, once", async () => {
+    await controller.setEndpoint({ address: "https://a.example/v1", model: "m1" });
+    await prepare();
+    const claude = translators[0]?.translator;
+    let release = (): void => undefined;
+    if (claude) claude.hold = new Promise((resolve) => { release = resolve; });
+    claude?.answers.push({ ok: false, failure: { kind: "process", message: "Claude Code was stopped" } });
+    await controller.run("capture");
+    await expect.poll(() => claude?.requests.length).toBe(1);
+    translators[0]?.stop.mockImplementationOnce(() => { release(); return Promise.resolve(); });
+    await controller.setTranslator("endpoint");
+    await done().toBe("done");
+    expect(translators[0]?.stop).toHaveBeenCalled();
+    expect([claude?.requests.length, endpoints.flatMap((e) => e.translator.requests).length]).toEqual([1, 1]);
+    await controller.setTranslator("claude");
+    await controller.run("capture");
+    await done().toBe("done");
+    expect(translators.at(-1)?.translator.requests).toHaveLength(1);
+  });
+  test.each([[{ kind: "limit" as const, resetsAt: null }], [{ kind: "limit" as const, resetsAt: 1_900_000_000_000 }], [{ kind: "auth" as const }]])("ends a pause of the other translator: %j", async (failure) => {
+    await controller.setEndpoint({ address: "https://a.example/v1", model: "m1" });
+    await prepare();
+    translators[0]?.translator.answers.push({ ok: false, failure });
+    await controller.run("capture");
+    await expect.poll(() => controller.state.queue.state).toBe("paused");
+    await controller.setTranslator("endpoint");
+    await done().toBe("done");
+  });
+  test("leaves a pause made by the user", async () => {
+    await controller.setEndpoint({ address: "https://a.example/v1", model: "m1" });
+    await prepare();
+    controller.pause();
+    await controller.run("capture");
+    await controller.setTranslator("endpoint");
+    expect(controller.state.queue).toMatchObject({ state: "paused", reason: "user" });
+    controller.resume();
+    await done().toBe("done");
+  });
+  test("a refused key waits for the user, and a new one goes on", async () => {
+    await useEndpoint();
+    endpoints.at(-1)?.translator.answers.push({ ok: false, failure: { kind: "auth", message: "Unknown key" } }, { ok: false, failure: { kind: "auth", message: "Still unknown" } });
+    await controller.run("capture");
+    await expect.poll(() => controller.state.queue).toMatchObject({ reason: "auth", message: "Unknown key" });
+    await controller.checkAccountAfterFocus();
+    expect(controller.state.queue).toMatchObject({ message: "Unknown key" });
+    controller.resume();
+    await expect.poll(() => controller.state.queue).toMatchObject({ reason: "auth", message: "Still unknown" });
+    await controller.setEndpointKey("sk-other");
+    await done().toBe("done");
+    expect(options()?.key).toBe("sk-other");
+  });
+  test("the key never goes to another server", async () => {
+    await useEndpoint();
+    await controller.setEndpoint({ address: "https://a.example/other/v1" });
+    expect(options()).toMatchObject({ address: "https://a.example/other/v1", key: KEY });
+    const count = endpoints.length;
+    await controller.setEndpoint({ address: "https://b.example/v1" });
+    expect(endpoints.slice(count).map((e) => e.options.key)).toEqual([null]);
+    expect(savedKey).toBeNull();
+    expect(controller.state.endpoint.key).toBe("none");
+  });
+  test("a key that was entered before the address is kept", async () => {
+    await controller.setTranslator("endpoint");
+    await controller.setEndpointKey(KEY);
+    await controller.setEndpoint({ address: "https://a.example/v1", model: "m1" });
+    expect(options()?.key).toBe(KEY);
+  });
+  test("nothing is sent while the saved key cannot be read", async () => {
+    await useEndpoint();
+    savedKey = null;
+    keyFile.state = "lost";
+    const count = endpoints.length;
+    const again = make();
+    await again.start();
+    expect(endpoints).toHaveLength(count);
+    expect(again.state.endpoint.key).toBe("lost");
+    await again.stop();
+  });
+  test("unusable input changes nothing", async () => {
+    await useEndpoint();
+    await controller.setEndpoint({ address: "ftp://x" });
+    await controller.setEndpointKey("two words");
+    await controller.setEndpointKey("schlüssel\n");
+    expect(options()).toMatchObject({ address: "https://a.example/v1", key: KEY });
+    expect(savedKey).toBe(KEY);
+  });
+  test("the list of models corrects an address without its /v1", async () => {
+    expect(await controller.models()).toEqual({ ok: false, message: "Enter the address first." });
+    await useEndpoint();
+    await controller.setEndpoint({ address: "https://a.example" });
+    listModels.mockResolvedValueOnce({ ok: true, address: "https://a.example/v1", models: [] });
+    expect(await controller.models()).toMatchObject({ ok: true });
+    expect(listModels).toHaveBeenCalledWith({ address: "https://a.example", key: KEY });
+    expect(options()).toMatchObject({ address: "https://a.example/v1", key: KEY });
+  });
+  test("the window is never told the key", async () => {
+    await useEndpoint();
+    expect(JSON.stringify([controller.state, controller.settings])).not.toContain(KEY);
   });
 });

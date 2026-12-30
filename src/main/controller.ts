@@ -5,8 +5,11 @@ import { withUserFact } from "../core/facts.ts";
 import { Navigation } from "../core/navigation.ts";
 import { nextFactId, Queue, type Resize } from "../core/queue.ts";
 import { newProfile, newSecret, type Settings, type Store } from "../core/store.ts";
+import { readAddress } from "../endpoint/address.ts";
+import type { Connection } from "../endpoint/request.ts";
 import { checkAccelerator } from "../shared/accelerator.ts";
-import type { ActionReply, AppState, FolderChoice, Problem, ShortcutState, System } from "../shared/state.ts";
+import type { ActionReply, AppState, FolderChoice, KeyState, Problem, ShortcutState, System, TranslatorChoice } from "../shared/state.ts";
+import type { ModelList } from "../shared/tested-models.ts";
 import type { AccountStatus, Action, Crop, Profile, Usage, WindowFrame } from "../shared/types.ts";
 
 export interface Frame {
@@ -33,8 +36,14 @@ export interface ControllerOptions {
   findClaude: (override: string | null) => Promise<string | null>;
   readAccount: (claudePath: string, configDir: string | null) => Promise<AccountStatus>;
   openLogin: (options: { claudePath: string; configDir: string | null }) => Promise<{ opened: boolean; text: string }>;
-  makeTranslator: (options: { claudePath: string; configDir: string | null; model: string }) => Translator;
+  makeClaude: (options: { claudePath: string; configDir: string | null; model: string }) => Translator;
+  makeEndpoint: (options: Connection & { model: string }) => Translator;
+  listModels: (connection: Connection) => Promise<ModelList>;
+  keyFile: { readonly state: KeyState; load: () => Promise<string | null>; save: (key: string | null) => Promise<void> };
 }
+
+/** What can be sent in a header. */
+const KEY = /^[!-~]{1,2000}$/;
 
 /** Stands in while there is no usable account, so captures wait instead of failing. */
 const unavailable: Translator = {
@@ -61,6 +70,8 @@ export class Controller {
   /** The login and model the translator was made with. */
   #connection: { configDir: string | null; claudePath: string; model: string; email: string } | null = null;
   #resumeWhenConnected = false;
+  /** The key of the endpoint. Never part of the state, which the window sees. */
+  #key: string | null = null;
   /** Until then a login may be under way in a terminal. */
   #loginUntil = 0;
   #account: AccountStatus | null = null;
@@ -109,6 +120,8 @@ export class Controller {
       count: captures.length,
       waiting: captures.filter((capture) => capture.state === "waiting" || capture.state === "translating").length,
       overlay: this.settings.overlay,
+      translator: this.settings.translator,
+      endpoint: this.#endpointState(),
       folder: { mode: this.settings.configDir.mode, path: this.#configDir() },
       account: this.#account,
       accountChanged: this.#accountChanged,
@@ -143,6 +156,7 @@ export class Controller {
     const active = this.#profiles.find((profile) => profile.id === this.settings.activeProfile) ?? this.#profiles[0];
     if (active) await this.#show(active);
     this.#o.shortcuts.load(this.settings.shortcuts);
+    if (this.settings.translator === "endpoint") this.#key = await this.#o.keyFile.load();
     if (this.settings.urls.enabled) await this.#applyUrls();
   }
 
@@ -177,7 +191,9 @@ export class Controller {
 
   async #capture(): Promise<ActionReply> {
     const { profile } = this.#queue;
-    if (this.settings.configDir.mode === "unset") return { ok: false, reason: "no-account" };
+    if (this.settings.translator === "endpoint") {
+      if (!this.#endpoint()) return { ok: false, reason: "no-endpoint" };
+    } else if (this.settings.configDir.mode === "unset") return { ok: false, reason: "no-account" };
     if (!profile) return { ok: false, reason: "no-profile" };
     if (!this.#streaming) return { ok: false, reason: "no-window" };
     // The picture is taken now, but added after those of earlier key presses.
@@ -309,7 +325,7 @@ export class Controller {
     this.#changed();
     await this.#o.store.saveSettings(after);
     // Not compared with the current settings: another change made during the save starts its own check.
-    if (after.model !== before.model || after.claudePath !== before.claudePath) {
+    if (after.translator === "claude" && (after.model !== before.model || after.claudePath !== before.claudePath)) {
       await this.#disconnect();
       await this.checkAccount();
     }
@@ -381,6 +397,64 @@ export class Controller {
     this.#changed();
   }
 
+  async setTranslator(translator: TranslatorChoice): Promise<void> {
+    if (translator === this.settings.translator) return;
+    if (translator === "endpoint") this.#key = await this.#o.keyFile.load();
+    await this.#reconnect(this.changeSettings({ translator }));
+  }
+
+  /** An empty text removes the address or the model. An address that makes no sense changes nothing. */
+  async setEndpoint(change: { address?: string; model?: string }): Promise<void> {
+    const before = this.settings.endpoint;
+    const read = change.address ? readAddress(change.address) : null;
+    if (change.address && !read) return;
+    const endpoint = {
+      address: change.address === undefined ? before.address : (read?.address ?? null),
+      model: change.model === undefined ? before.model : (change.model === "" ? null : change.model),
+    };
+    // The key was meant for the old server. Forgotten before anything can be sent to the new one.
+    const isOther = before.address !== null && readAddress(before.address)?.origin !== (endpoint.address === null ? null : readAddress(endpoint.address)?.origin);
+    if (isOther) this.#key = null;
+    const saved = this.changeSettings({ endpoint });
+    await this.#reconnect(isOther ? Promise.all([saved, this.#o.keyFile.save(null)]) : saved);
+  }
+
+  async setEndpointKey(text: string | null): Promise<void> {
+    const key = text?.trim() ?? null;
+    if (key !== null && !KEY.test(key)) return;
+    this.#key = key;
+    await this.#reconnect(this.#o.keyFile.save(key));
+  }
+
+  async models(): Promise<ModelList> {
+    const { address } = this.settings.endpoint;
+    if (address === null) return { ok: false, message: "Enter the address first." };
+    const list = await this.#o.listModels({ address, key: this.#key });
+    if (list.ok && list.address !== address && this.settings.endpoint.address === address) await this.setEndpoint({ address: list.address });
+    return list;
+  }
+
+  /** What is needed to translate, or null while something is missing. */
+  #endpoint(): (Connection & { model: string }) | null {
+    const { address, model } = this.settings.endpoint;
+    return address === null || model === null || this.#o.keyFile.state === "lost" ? null : { address, model, key: this.#key };
+  }
+
+  #endpointState(): AppState["endpoint"] {
+    const { address, model } = this.settings.endpoint;
+    const read = address === null ? null : readAddress(address);
+    return { address, model, host: read?.host ?? null, isOpen: read?.isOpen ?? false, key: this.#o.keyFile.state };
+  }
+
+  /** After a change of the translator. Whatever made the old one wait says nothing about the new one. */
+  async #reconnect(saved: Promise<unknown>): Promise<void> {
+    const { status } = this.#queue;
+    if (status.state === "paused" && status.reason === "limit") this.#queue.pause("auth");
+    await this.#disconnect();
+    await saved;
+    await this.checkAccount();
+  }
+
   async chooseFolder(choice: FolderChoice): Promise<void> {
     this.#queue.pause("auth");
     this.#account = null;
@@ -412,6 +486,7 @@ export class Controller {
 
   /** Called whenever the app gets the focus. Another check soon after a good one is skipped. */
   async checkAccountAfterFocus(): Promise<void> {
+    if (this.settings.translator === "endpoint") return; // Only a request shows whether it works.
     const isLoggingIn = this.#o.now() < this.#loginUntil;
     if (!isLoggingIn && this.#account?.state === "ready" && this.#o.now() - this.#checkedAt < CHECK_AGAIN_MS) return;
     await this.checkAccount();
@@ -428,14 +503,36 @@ export class Controller {
     await this.#translator.refreshUsage();
   }
 
+  /** Connects the endpoint. Nothing is sent before there is something to translate. */
+  #checkEndpoint(): void {
+    if (this.#translator !== unavailable) return;
+    const endpoint = this.#endpoint();
+    if (!endpoint) {
+      if (this.#queue.status.state !== "paused") this.#queue.pause("auth");
+      return;
+    }
+    this.#connect(this.#o.makeEndpoint(endpoint));
+    this.#resumeIfHeld();
+  }
+
+  /** Goes on after a pause that was about the connection. */
+  #resumeIfHeld(): void {
+    const { status } = this.#queue;
+    const isHeld = status.state === "paused" && (status.reason === "auth" || status.reason === "account");
+    if (isHeld || this.#resumeWhenConnected) this.#queue.resume();
+    this.#resumeWhenConnected = false;
+    this.#changed();
+  }
+
   async #check(): Promise<void> {
+    if (this.settings.translator === "endpoint") { this.#checkEndpoint(); return; }
     if (this.settings.configDir.mode === "unset") return;
     const begun = this.settings;
     const { model } = begun;
     const configDir = this.#configDir();
     const claudePath = await this.#o.findClaude(begun.claudePath);
     const account: AccountStatus = claudePath ? await this.#o.readAccount(claudePath, configDir) : { state: "noClaude" };
-    const isOutdated = (): boolean => begun.configDir !== this.settings.configDir || begun.claudePath !== this.settings.claudePath || model !== this.settings.model;
+    const isOutdated = (): boolean => this.settings.translator !== "claude" || begun.configDir !== this.settings.configDir || begun.claudePath !== this.settings.claudePath || model !== this.settings.model;
     if (isOutdated()) return; // Changed meanwhile; that change starts its own check.
     this.#account = account;
     this.#checkedAt = this.#o.now();
@@ -469,11 +566,10 @@ export class Controller {
       if (isOutdated()) return;
       if (isOtherLogin) this.#usage = null;
       this.#connection = { configDir, claudePath, model, email };
-      this.#connect(this.#o.makeTranslator({ claudePath, configDir, model }));
+      this.#connect(this.#o.makeClaude({ claudePath, configDir, model }));
     }
-    if (isHeld() || this.#resumeWhenConnected) this.#queue.resume();
-    this.#resumeWhenConnected = false;
-    this.#changed();
+    if (isHeld()) this.#queue.resume();
+    this.#resumeIfHeld();
   }
 
   #connect(translator: Translator): void {

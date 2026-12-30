@@ -51,6 +51,10 @@ async function perform({ window, controller }: Pick<Connection, "window" | "cont
     case "delete-capture": await controller.deleteCapture(request.id); break;
     case "set-model": await controller.changeSettings({ model: request.model }); break;
     case "set-claude-path": await controller.changeSettings({ claudePath: request.path }); break;
+    case "set-translator": await controller.setTranslator(request.translator); break;
+    case "set-endpoint": await controller.setEndpoint({
+      ...(request.address === undefined ? {} : { address: request.address }), ...(request.model === undefined ? {} : { model: request.model }) }); break;
+    case "set-endpoint-key": await controller.setEndpointKey(request.key); break;
     case "open-install-page": await shell.openExternal(INSTALL_PAGE); break;
   }
 }
@@ -64,6 +68,7 @@ export function connectWindow({ window, controller, capture, store }: Connection
     });
   };
   handle("command", (request) => perform({ window, controller }, command.parse(request)));
+  handle("models", () => controller.models());
   handle("login", () => controller.login());
   handle("state", () => controller.state);
   handle("image", (id) => {

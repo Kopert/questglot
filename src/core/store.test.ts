@@ -145,3 +145,8 @@ test("profiles from before automatic cropping keep a crop that was set by hand",
   }
   expect((await store.listProfiles()).map((p) => p.autoCrop)).toEqual([true, false]);
 });
+test("settings of version 0.1.0 keep translating with Claude", async () => {
+  const { translator: _translator, endpoint: _endpoint, ...old } = await store.loadSettings();
+  await writeFile(join(root, "settings.json"), JSON.stringify(old));
+  expect(await store.loadSettings()).toEqual({ ...old, translator: "claude", endpoint: { address: null, model: null } });
+});

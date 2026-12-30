@@ -1,15 +1,18 @@
-import { app, BrowserWindow, dialog, globalShortcut, nativeImage, session } from "electron";
+import { app, BrowserWindow, dialog, globalShortcut, nativeImage, safeStorage, session } from "electron";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { findClaude, readAccount } from "../claude/account.ts";
 import { ClaudeTranslator } from "../claude/translator.ts";
 import { Store } from "../core/store.ts";
+import { listModels } from "../endpoint/models.ts";
+import { EndpointTranslator } from "../endpoint/translator.ts";
 import { APP_ID, APP_NAME, DESKTOP_ENTRY } from "../shared/identity.ts";
 import type { Action } from "../shared/types.ts";
 import { WindowCapture } from "./capture.ts";
 import { Controller } from "./controller.ts";
 import { dataFolder } from "./data-folder.ts";
 import { connectWindow } from "./ipc.ts";
+import { KeyFile, type Crypt } from "./key-file.ts";
 import { openLogin } from "./login.ts";
 import { detectDesktop } from "./platform/desktop.ts";
 import { Bus } from "./platform/dbus.ts";
@@ -20,8 +23,11 @@ import { measureFrame } from "./platform/window-frame.ts";
 import { Shortcuts } from "./shortcuts.ts";
 import { UrlServer } from "./url-server.ts";
 
-const data = dataFolder({ appImage: process.env["APPIMAGE"], program: app.getPath("exe"), usual: app.getPath("userData") });
+const usual = app.getPath("userData");
+const data = dataFolder({ appImage: process.env["APPIMAGE"], program: app.getPath("exe"), usual });
+const isPortable = data !== usual;
 const isTest = process.env["APP_TEST"] === "1" && !app.isPackaged;
+const LIST_MS = 15_000;
 const desktop = detectDesktop(process.platform, process.env, app.commandLine.getSwitchValue("ozone-platform"));
 
 app.setPath("userData", data);
@@ -50,6 +56,13 @@ function createWindow(): BrowserWindow {
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.webContents.on("will-navigate", (event) => { event.preventDefault(); });
   return window;
+}
+
+/** The system's store for keys belongs to one user on one computer, so a portable folder cannot use it. */
+function openKeyStore(): Crypt | null {
+  if (isPortable || !safeStorage.isEncryptionAvailable()) return null;
+  if (process.platform === "linux" && safeStorage.getSelectedStorageBackend() === "basic_text") return null;
+  return { encrypt: (text) => safeStorage.encryptString(text), decrypt: (bytes) => safeStorage.decryptString(Buffer.from(bytes)) };
 }
 
 async function start(): Promise<void> {
@@ -89,7 +102,10 @@ async function start(): Promise<void> {
     findClaude: (override) => findClaude(override, process.env, process.platform),
     readAccount: (claudePath, configDir) => readAccount(claudePath, configDir, process.env),
     openLogin: (options) => openLogin({ ...options, workDir }),
-    makeTranslator: (options) => new ClaudeTranslator({ ...options, workDir, baseEnv: process.env, log: (text) => { console.error(text); } }),
+    keyFile: new KeyFile(join(data, "endpoint-key.json"), openKeyStore),
+    listModels: (connection) => listModels(connection, AbortSignal.timeout(LIST_MS)),
+    makeEndpoint: (options) => new EndpointTranslator({ ...options, now: Date.now, log: (text) => { console.error(text); } }),
+    makeClaude: (options) => new ClaudeTranslator({ ...options, workDir, baseEnv: process.env, log: (text) => { console.error(text); } }),
   });
   await controller.load();
   connectWindow({ window, controller, capture, store });

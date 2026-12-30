@@ -6,6 +6,7 @@ export const PROBLEMS: Record<Problem, string> = {
   "window-closed": "The game window was closed.",
   "no-profile": "Create a game profile first.",
   "no-account": "Choose a Claude account first.",
+  "no-endpoint": "Set up the endpoint first.",
   "no-picture": "No picture came from the game window. Try choosing it again.",
   "save-failed": "The capture could not be saved. Is the disk full?",
 };

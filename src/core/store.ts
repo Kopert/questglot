@@ -7,6 +7,8 @@ import type { Capture, Profile } from "../shared/types.ts";
 
 const shortcut = z.string().nullable();
 const settingsSchema = z.object({
+  translator: z.enum(["claude", "endpoint"]).default("claude"),
+  endpoint: z.object({ address: z.string().nullable(), model: z.string().nullable() }).default({ address: null, model: null }),
   configDir: z.discriminatedUnion("mode", [
     z.object({ mode: z.literal("unset") }),
     z.object({ mode: z.literal("default") }),
@@ -79,6 +81,8 @@ const captureSchema: z.ZodType<Capture> = z.object({
 export const newSecret = (): string => randomBytes(24).toString("hex");
 
 const freshSettings = (): Settings => ({
+  translator: "claude",
+  endpoint: { address: null, model: null },
   configDir: { mode: "unset" },
   confirmedAccount: null,
   claudePath: null,

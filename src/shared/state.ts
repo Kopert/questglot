@@ -1,11 +1,15 @@
 import type { QueueStatus } from "../core/queue.ts";
 import type { AccountStatus, Action, Capture, Profile, Usage, WindowFrame } from "./types.ts";
 
-export type Problem = "no-window" | "window-closed" | "no-profile" | "no-account" | "no-picture" | "save-failed";
+export type Problem = "no-window" | "window-closed" | "no-profile" | "no-account" | "no-endpoint" | "no-picture" | "save-failed";
 export type ActionReply = { ok: true } | { ok: false; reason: Problem };
 
 /** Where Claude Code keeps the login. `own` is the app's separate folder, `default` the computer's own account. */
 export type FolderChoice = { mode: "own" } | { mode: "default" } | { mode: "folder"; path: string };
+
+export type TranslatorChoice = "claude" | "endpoint";
+/** `plain` when the system offers no key store, `lost` when the saved key cannot be read any more. */
+export type KeyState = "none" | "encrypted" | "plain" | "lost";
 
 export interface System {
   platform: NodeJS.Platform;
@@ -27,6 +31,9 @@ export interface AppState {
   damaged: number;
   overlay: boolean;
   queue: QueueStatus;
+  translator: TranslatorChoice;
+  /** `isOpen` when others on the way could read what is sent. */
+  endpoint: { address: string | null; host: string | null; model: string | null; key: KeyState; isOpen: boolean };
   folder: { mode: FolderChoice["mode"] | "unset"; path: string | null };
   account: AccountStatus | null;
   accountChanged: boolean;

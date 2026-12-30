@@ -32,5 +32,8 @@ export const command = z.discriminatedUnion("type", [
   z.object({ type: z.literal("set-model"), model: name }),
   z.object({ type: z.literal("set-claude-path"), path: z.string().min(1).nullable() }),
   z.object({ type: z.literal("open-install-page") }),
+  z.object({ type: z.literal("set-translator"), translator: z.enum(["claude", "endpoint"]) }),
+  z.object({ type: z.literal("set-endpoint"), address: z.string().max(2000).optional(), model: z.string().trim().max(200).optional() }),
+  z.object({ type: z.literal("set-endpoint-key"), key: z.string().max(2000).nullable() }),
 ]);
 export type Command = z.infer<typeof command>;
