@@ -2,6 +2,9 @@
 
 Status: approved by the user on 2026-12-29, with the View and account changes included below. Build plan: [build-plan.md](build-plan.md).
 Evidence and measurements: [feasibility.md](feasibility.md).
+Since version 0.2.0 an OpenAI-compatible endpoint can translate instead of Claude: [endpoint-design.md](endpoint-design.md), built after
+[endpoint-plan.md](endpoint-plan.md). Where this document says Claude, it describes that way of translating; the queue, history, context and
+window are the same for both.
 Items marked **(proposed)** were filled in by the agent. Everything else came from the user or was agreed with them.
 
 ## Why
@@ -15,11 +18,11 @@ subscription, which reads the picture, remembers the story and gives better tran
 - Keep names and story consistent across a long game while sending little context.
 - Fit in a narrow window beside a 4:3 game.
 - Run on Windows (`.exe`) and Linux (`.AppImage`; target: EndeavourOS, KDE Plasma, Wayland).
-- Use a Claude account chosen for this app, separate from the computer's default one.
+- Use a Claude account chosen for this app, separate from the computer's default one, or a model at an endpoint.
 
 ## Non-goals for the first version
-Continuous or automatic translation, drawing on top of the game itself, audio, macOS, other translation services (though
-the translator sits behind an interface so one can be added), and access to the URLs from other computers.
+Continuous or automatic translation, drawing on top of the game itself, audio, macOS, and access to the URLs from other
+computers. Other translation services were one too, until endpoints were added in version 0.2.0.
 
 ## It has failed if
 - It ever uses a Claude account the user did not choose for it.
@@ -119,7 +122,7 @@ them, and they are always sent. The settings page does not let locked facts exce
   Haiku), and an empty working folder owned by the app, so no personal instructions leak in.
 - `/clear` is sent before every request; the app alone decides the context. If clearing or the process fails, or a
   request takes over 60 seconds **(proposed)**, the process is restarted.
-- The translator sits behind one interface: picture + context in, result out.
+- The translator sits behind one interface: picture + context in, result out. The endpoint is the second one behind it.
 
 ### Result
 - `kind`: narration, dialogue, menu, title or other
@@ -188,7 +191,7 @@ on Wayland the checkbox is disabled with an explanation.
 - **Linux:** one `.AppImage`. **Windows:** one installer (`.exe`) and one `.zip` to unpack and run.
 - Data is normally kept in the user's app data folder.
 - **Portable mode**, on both systems: if a folder named `Questglot data` exists next to the program (the `.AppImage` or
-  `.exe`), everything is stored there, including the app's own Claude folder and its login. There is no separate download.
+  `.exe`), everything is stored there, including the app's own Claude folder and its login, and the key of an endpoint. There is no separate download.
   The app's own Claude folder is remembered by role, not by full path, so the whole folder can be moved. The README explains
   this and warns that a copy of the folder includes the login.
 

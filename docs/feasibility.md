@@ -144,6 +144,8 @@ up to 9 in parallel. Output: source, English, pixel box, new facts, note. Median
 - Whether the 640x508 capture includes a title bar.
 
 ## Alternatives
+Other models through an OpenAI-compatible endpoint were tried on 2026-12-30: [endpoint-design.md](endpoint-design.md).
+
 - Claude API key: same models, pay per use, separate from the Pro limits.
 - Gemini API: has a free tier; limits not confirmed from Google's own page.
 - Local: https://github.com/bquenin/interpreter (offline OCR + translation, Linux). This machine has
