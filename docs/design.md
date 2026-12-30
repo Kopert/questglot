@@ -175,12 +175,12 @@ Electron's own setting on Windows. On KDE Wayland, a small KWin script that affe
 on Wayland the checkbox is disabled with an explanation.
 
 ## Packages
-- **Linux:** one `.AppImage`.
-- **Windows:** an installer, a `.zip` to unpack and run, and a portable `.zip`. The first two keep their data in the
-  user's normal app data folder.
-- **Portable:** everything, including the suggested Claude folder and its login, is stored in a `Questglot data` folder
-  next to the program. The app works this way whenever that folder exists. Its own Claude folder is remembered by role, not by
-  full path, so the whole folder can be moved. The README warns that a copy of it includes the login.
+- **Linux:** one `.AppImage`. **Windows:** one installer (`.exe`) and one `.zip` to unpack and run.
+- Data is normally kept in the user's app data folder.
+- **Portable mode**, on both systems: if a folder named `Questglot data` exists next to the program (the `.AppImage` or
+  `.exe`), everything is stored there, including the app's own Claude folder and its login. There is no separate download.
+  The app's own Claude folder is remembered by role, not by full path, so the whole folder can be moved. The README explains
+  this and warns that a copy of the folder includes the login.
 
 ## Quality
 - TypeScript in its strictest settings, current versions of all libraries, a lockfile, and grouped weekly update requests.
