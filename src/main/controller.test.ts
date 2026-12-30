@@ -372,14 +372,14 @@ describe("shortcuts and always on top", () => {
     await controller.setShortcut("capture", null);
     expect(controller.settings.shortcuts.capture).toBeNull();
   });
-  test("while the settings are in front, a shortcut is only tried out", async () => {
+  test("while the shortcut settings are in front, a shortcut is only tried out", async () => {
     await prepare();
-    controller.setSettingsOpen(true);
+    controller.setTryingShortcuts(true);
     await controller.shortcutPressed("capture", true);
     expect(controller.state.count).toBe(0);
     await controller.shortcutPressed("capture", false);
     expect(controller.state.count).toBe(1);
-    controller.setSettingsOpen(false);
+    controller.setTryingShortcuts(false);
     await controller.shortcutPressed("capture", true);
     expect(controller.state.count).toBe(2);
   });

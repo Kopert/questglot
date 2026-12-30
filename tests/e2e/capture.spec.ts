@@ -91,3 +91,12 @@ test("a window that cannot be captured is reported", async ({ app }) => {
   await page.getByRole("button", { name: "Test window" }).click();
   await expect(page.getByText("This window could not be captured")).toBeVisible();
 });
+test("switching the view moves no button", async ({ app }) => {
+  await app.prepare();
+  const page = await app.launch();
+  const places = () => Promise.all(["Previous", "Capture", "Next", "View"].map((name) => page.getByRole("button", { name, exact: true }).boundingBox()));
+  const before = await places();
+  await page.getByRole("button", { name: "View" }).click();
+  await expect(page.getByRole("button", { name: "View" })).toHaveAttribute("aria-pressed", "true");
+  expect(await places()).toEqual(before);
+});

@@ -86,8 +86,8 @@ export function ShortcutSettings({ state }: { state: AppState }) {
 
   // Meanwhile a shortcut pressed in this window is only tried out.
   useEffect(() => {
-    void bridge.command({ type: "settings-open", open: true });
-    return () => { void bridge.command({ type: "settings-open", open: false }); };
+    void bridge.command({ type: "try-shortcuts", on: true });
+    return () => { void bridge.command({ type: "try-shortcuts", on: false }); };
   }, []);
 
   const toggle = (action: Action): void => {

@@ -38,7 +38,7 @@ async function perform({ window, controller, cleanUp }: Pick<Connection, "window
     case "refresh-usage": await controller.refreshUsage(); break;
     case "set-on-top": await controller.setOnTop(request.on); break;
     case "set-shortcut": await controller.setShortcut(request.action, request.accelerator); break;
-    case "settings-open": controller.setSettingsOpen(request.open); break;
+    case "try-shortcuts": controller.setTryingShortcuts(request.on); break;
     case "remove-leftover-shortcuts": await cleanUp(); break;
     case "change-urls": await controller.changeUrls({
       ...(request.enabled === undefined ? {} : { enabled: request.enabled }), ...(request.port === undefined ? {} : { port: request.port }),

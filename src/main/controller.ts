@@ -72,7 +72,7 @@ export class Controller {
   #streaming = false;
   #frame: WindowFrame | null = null;
   #measuring: Promise<void> | null = null;
-  #settingsOpen = false;
+  #tryingShortcuts = false;
   #problem: Problem | null = null;
   #lastCapture: Promise<unknown> = Promise.resolve();
   #lastCheck: Promise<unknown> = Promise.resolve();
@@ -318,13 +318,13 @@ export class Controller {
     await this.changeSettings({ shortcuts: { ...this.settings.shortcuts, [action]: accelerator } });
   }
 
-  setSettingsOpen(open: boolean): void {
-    this.#settingsOpen = open;
+  setTryingShortcuts(on: boolean): void {
+    this.#tryingShortcuts = on;
   }
 
-  /** With the settings in front the user is trying shortcuts out, which should not send captures to Claude. */
+  /** With the shortcut settings in front the user is trying shortcuts out, which should not send captures to Claude. */
   async shortcutPressed(action: Action, windowHasFocus: boolean): Promise<void> {
-    if (!(this.#settingsOpen && windowHasFocus)) await this.run(action);
+    if (!(this.#tryingShortcuts && windowHasFocus)) await this.run(action);
   }
 
   shortcutsChanged(): void {

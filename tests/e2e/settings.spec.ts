@@ -12,6 +12,11 @@ async function open(app: App): Promise<Page> {
   await expect(settings(page)).toBeVisible();
   return page;
 }
+async function openShared(app: App): Promise<Page> {
+  const page = await open(app);
+  await settings(page).getByRole("tab", { name: "Questglot" }).click();
+  return page;
+}
 const profile = async (app: App) => (await app.store.listProfiles()).find((p) => p.id === "p1");
 
 test("the first game profile is created from the main window", async ({ app }) => {
@@ -42,6 +47,41 @@ test("profiles keep separate histories and can be renamed and deleted", async ({
   await expect(games(page).locator("option:checked")).toHaveText("Test game");
   await expect(page.getByText("1 / 1", { exact: true }).first()).toBeVisible();
   expect(await app.store.listProfiles()).toHaveLength(1);
+});
+test("settings of the game and of the whole app are apart", async ({ app }) => {
+  await app.prepare();
+  const page = await open(app);
+  const [game, shared] = [settings(page).getByRole("tab", { name: "Game: Test game" }), settings(page).getByRole("tab", { name: "Questglot" })];
+  const heading = (name: string) => settings(page).getByRole("heading", { name });
+  await expect(game).toHaveAttribute("aria-selected", "true");
+  await expect(heading("Crop")).toBeVisible();
+  await expect(heading("Shortcuts")).toBeHidden();
+  await heading("History").scrollIntoViewIfNeeded();
+  await shared.click();
+  await expect(shared).toHaveAttribute("aria-selected", "true");
+  await expect(settings(page)).toContainText("These apply to all games");
+  for (const name of ["Shortcuts", "URLs", "Claude"]) await expect(heading(name)).toBeVisible();
+  await expect(heading("Crop")).toBeHidden();
+  expect(await settings(page).evaluate((panel) => panel.scrollTop)).toBe(0);
+  await page.keyboard.press("ArrowLeft");
+  await expect(game).toBeFocused();
+  await expect(heading("Crop")).toBeVisible();
+});
+test("without a game only the settings of the app are there", async ({ app }) => {
+  await app.settings({ configDir: { mode: "own" } });
+  const page = await open(app);
+  await expect(settings(page).getByRole("tab", { name: "Game" })).toBeDisabled();
+  await expect(settings(page).getByRole("heading", { name: "Shortcuts" })).toBeVisible();
+});
+test("a long game name keeps both tabs in view", async ({ app }) => {
+  await app.prepare();
+  await app.store.saveProfile(newProfile("p1", "A very long name ".repeat(5).trim()));
+  const page = await open(app);
+  await app.electron.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]?.setContentSize(340, 600); });
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(340);
+  const box = await settings(page).getByRole("tab", { name: "Questglot" }).boundingBox();
+  expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(340);
+  expect(box?.height).toBeLessThan(45);
 });
 test("languages are saved, and an empty source language means automatic", async ({ app }) => {
   await app.prepare();
@@ -105,7 +145,7 @@ test("captures can be looked through and deleted", async ({ app }) => {
 });
 test("model and Claude path are saved and used", async ({ app }) => {
   await app.prepare();
-  const page = await open(app);
+  const page = await openShared(app);
   await settings(page).getByRole("combobox", { name: "Model" }).selectOption("opus");
   await expect.poll(async () => (await app.store.loadSettings()).model).toBe("opus");
   await settings(page).getByRole("textbox", { name: "Path of Claude Code" }).fill("/nowhere/claude");
@@ -114,7 +154,7 @@ test("model and Claude path are saved and used", async ({ app }) => {
 });
 test("a shortcut is set by pressing it, lights up with each press, and is cleared", async ({ app }) => {
   await app.prepare();
-  const page = await open(app);
+  const page = await openShared(app);
   await app.electron.evaluate(({ globalShortcut }) => {
     const pressed: Record<string, () => void> = {};
     globalShortcut.register = (name: unknown, press: () => void) => { pressed[String(name)] = press; Object.assign(globalThis, { pressed }); return true; };
@@ -160,10 +200,22 @@ test("a shortcut is set by pressing it, lights up with each press, and is cleare
   await expect.poll(async () => (await app.store.loadSettings()).shortcuts).toMatchObject({ capture: "Control+`", next: null });
   await row.getByRole("button", { name: "Clear" }).click();
   await expect(row).not.toContainText("Ctrl+`");
+  // With the shortcuts in view a press is only a test. On the other tab it does its work.
+  await app.electron.evaluate(({ BrowserWindow }) => { for (const window of BrowserWindow.getAllWindows()) window.isFocused = () => true; });
+  const view = settings(page).getByRole("group", { name: "View" });
+  await view.getByRole("button", { name: "Set" }).click();
+  await page.keyboard.press("Control+7");
+  await expect(view).toContainText("Ctrl+7");
+  await press("Control+7");
+  await expect(view.getByTestId("flash")).toHaveAttribute("data-presses", "1");
+  expect((await app.store.loadSettings()).overlay).toBe(false);
+  await settings(page).getByRole("tab", { name: "Game: Test game" }).click();
+  await press("Control+7");
+  await expect.poll(async () => (await app.store.loadSettings()).overlay).toBe(true);
 });
 test("URLs can be switched on, copied and replaced", async ({ app }) => {
   await app.prepare();
-  const page = await open(app);
+  const page = await openShared(app);
   await settings(page).getByRole("spinbutton", { name: "Port" }).fill("48173");
   await settings(page).getByRole("spinbutton", { name: "Port" }).press("Enter");
   await settings(page).getByRole("checkbox", { name: "Allow URLs" }).click();

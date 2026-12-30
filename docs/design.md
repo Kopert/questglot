@@ -69,6 +69,7 @@ One vertical window, freely resizable. The capture takes the full width, so a wi
 - Capture is off until there is a game and a window, and the window says which is missing. The capture in view can be deleted
   there, after a question.
 - Known facts, history, shortcuts, URLs and cropping live in Settings, not in the main window **(proposed)**.
+  Settings has two tabs, one for the open game and one for everything that all games share, so it is clear what a change affects.
 
 ## Capturing
 - "Window…" opens the system picker on Linux. On Windows the app shows its own list, since there is no system picker to
@@ -161,7 +162,7 @@ app shows the last known figures with the time they arrived, and "unknown" until
 ## Triggers
 ### Shortcuts
 Four, all optional, no defaults. The system's word that a shortcut works is not trusted: each press lights it up in the settings,
-so the user can test it. While the settings are in front, that is all a press does.
+so the user can test it. While the shortcut settings are in front, that is all a press does.
 On Linux it refuses Ctrl+Alt+F1 to F12, which switch consoles, and explains that other F-keys do not work reliably there.
 
 On KDE the app creates its desktop entry before contacting the system, tells the user to accept KDE's window, and offers

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import type { AppState } from "../shared/state.ts";
 import type { Profile } from "../shared/types.ts";
 import { bridge } from "./bridge.ts";
@@ -32,7 +32,7 @@ function GameSettings({ state, profile }: { state: AppState; profile: Profile })
   return (
     <>
       <section>
-        <h3>This game</h3>
+        <h3>Name and languages</h3>
         <Field label="Name" value={profile.name} onSave={(name) => {
           if (name === "") return false;
           void bridge.command({ type: "change-profile", name });
@@ -70,14 +70,10 @@ function GameSettings({ state, profile }: { state: AppState; profile: Profile })
   );
 }
 
-export function Settings({ state, onClose }: { state: AppState; onClose: () => void }) {
+function SharedSettings({ state }: { state: AppState }) {
   return (
-    <section className="panel settings" aria-label="Settings">
-      <header>
-        <h2>Settings</h2>
-        <button onClick={onClose}>Close</button>
-      </header>
-      {state.profile ? <GameSettings state={state} profile={state.profile} /> : null}
+    <>
+      <p className="quiet">These apply to all games.</p>
       <ShortcutSettings state={state} />
       <UrlSettings urls={state.urls} />
       <section>
@@ -95,6 +91,38 @@ export function Settings({ state, onClose }: { state: AppState; onClose: () => v
         }} />
         {state.account?.state === "noClaude" ? <p className="warning">Claude Code was not found{state.claudePath ? " at this path" : ""}.</p> : null}
       </section>
+    </>
+  );
+}
+
+export function Settings({ state, onClose }: { state: AppState; onClose: () => void }) {
+  const panel = useRef<HTMLElement>(null);
+  const gameTab = useRef<HTMLButtonElement>(null);
+  const sharedTab = useRef<HTMLButtonElement>(null);
+  const [wanted, setWanted] = useState<"game" | "shared">("game");
+  const { profile } = state;
+  const game = wanted === "game" ? profile : null;
+  const show = (tab: "game" | "shared"): void => {
+    setWanted(tab);
+    panel.current?.scrollTo(0, 0);
+  };
+  const switchWithArrows = (event: KeyboardEvent): void => {
+    if ((event.key !== "ArrowLeft" && event.key !== "ArrowRight") || !profile) return;
+    show(game ? "shared" : "game");
+    (game ? sharedTab : gameTab).current?.focus();
+  };
+  return (
+    <section ref={panel} className="panel settings" aria-label="Settings">
+      <header>
+        <h2>Settings</h2>
+        <button onClick={onClose}>Close</button>
+        <div className="tabs" role="tablist" onKeyDown={switchWithArrows}>
+          <button ref={gameTab} role="tab" aria-selected={game !== null} tabIndex={game ? 0 : -1} disabled={!profile} title={profile?.name ?? "There is no game yet"}
+            onClick={() => { show("game"); }}>{profile ? `Game: ${profile.name}` : "Game"}</button>
+          <button ref={sharedTab} role="tab" aria-selected={game === null} tabIndex={game ? -1 : 0} onClick={() => { show("shared"); }}>Questglot</button>
+        </div>
+      </header>
+      {game ? <GameSettings state={state} profile={game} /> : <SharedSettings state={state} />}
     </section>
   );
 }

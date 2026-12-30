@@ -40,13 +40,13 @@ are stored on your computer only.
 Windowed and borderless games work on both systems. On Windows, a game in exclusive fullscreen is not in the list; choose its
 screen instead, or switch the game to borderless.
 
-On Windows, the title bar, menu bar and borders are cut off by themselves. On Linux, cut them off once under **Settings →
+On Windows, the title bar, menu bar and borders are cut off by themselves. On Linux, cut them off once under **Settings → Game →
 Crop**, because the desktop does not tell apps where they are.
 
 ## Shortcuts
 
-There are none until you set them under **Settings → Shortcuts**. While the settings are in front, pressing
-one only makes it light up, so you can test it.
+There are none until you set them under **Settings → Questglot → Shortcuts**. While you have them in
+view, pressing one only makes it light up, so you can test it.
 
 - **KDE Plasma on Wayland** shows its own window for each new shortcut. Accept it, or the shortcut will not work. If old keys
   stay in KDE's list, use **Remove leftover shortcuts**.
@@ -56,7 +56,7 @@ one only makes it light up, so you can test it.
 
 ## Stream Deck and other tools
 
-Switch on **Settings → URLs** and copy the URL for an action. In the Stream Deck app, add a **Website** action, paste the
+Switch on **Settings → Questglot → URLs** and copy the URL for an action. In the Stream Deck app, add a **Website** action, paste the
 URL and tick the option to open it in the background. Any tool that can open a URL works, such as
 `curl http://127.0.0.1:4817/<secret>/capture`.
 
