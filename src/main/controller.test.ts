@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from "vitest";
 import { FakeTranslator } from "../../tests/support/fake-translator.ts";
+import { result } from "../../tests/support/samples.ts";
 import { Store } from "../core/store.ts";
+import { readTestPicture } from "../core/test-picture.ts";
 import type { KeyState } from "../shared/state.ts";
 import type { ModelList } from "../shared/tested-models.ts";
 import type { AccountStatus, Crop, WindowFrame } from "../shared/types.ts";
@@ -40,7 +42,7 @@ const keyFile = {
 function make(): Controller {
   return new Controller({
     store, dataFolder: root, grab, measureFrame, urls, shortcuts, setOnTop, system, onTopPossible: true, resize: (png) => Promise.resolve(png), now: () => 1_800_000_000_000,
-    findClaude, readAccount, keyFile, listModels,
+    findClaude, readAccount, keyFile, listModels, testPicture: () => readTestPicture("tools/model-test/pictures", "small"),
     openLogin: () => Promise.resolve({ opened: true, text: "claude" }),
     makeEndpoint: (options) => {
       const translator = new FakeTranslator();
@@ -617,6 +619,25 @@ describe("an endpoint", () => {
     expect(await controller.run("capture")).toEqual({ ok: true });
     await done().toBe("done");
     expect(options()).toMatchObject({ address: "http://localhost:1234/v1", key: null });
+  });
+  test("is tried with one picture, which leaves nothing behind", async () => {
+    await useEndpoint();
+    const { context, truth } = await readTestPicture("tools/model-test/pictures", "small");
+    const translator = endpoints.at(-1)?.translator;
+    const blocks = truth.texts.slice(0, 11).map(({ text, box }, i) => ({ source: text, translation: "x", speaker: null, box: i === 0 ? null : box }));
+    translator?.answers.push({ ok: true, result: result({ blocks, factChanges: [{ op: "add", text: "Made up" }] }) });
+    const before = controller.state;
+    expect(await controller.testModel()).toEqual({ ok: true, texts: 12, read: 11, placed: 10, seconds: 0 });
+    expect(translator?.requests).toMatchObject([{ width: 1600, height: 900, context }]);
+    expect(controller.state).toEqual(before);
+  });
+  test("says why a try failed, without a pause", async () => {
+    expect(await controller.testModel()).toEqual({ ok: false, message: "Set up the endpoint first." });
+    await useEndpoint();
+    const answers = endpoints.at(-1)?.translator.answers;
+    answers?.push({ ok: false, failure: { kind: "auth", message: "Unknown key" } }, { ok: false, failure: { kind: "timeout" } }, { ok: false, failure: { kind: "malformed" } });
+    for (const message of ["Unknown key", "No answer came in time.", "The answer could not be read."]) expect(await controller.testModel()).toEqual({ ok: false, message });
+    expect(controller.state.queue.state).not.toBe("paused");
   });
   test("is there again after a restart, with its key", async () => {
     await useEndpoint();

@@ -28,6 +28,9 @@ export interface ListedModel {
 /** `address` is the one that worked, which can have a /v1 that was missing. */
 export type ModelList = { ok: true; address: string; models: ListedModel[] } | { ok: false; message: string };
 
+/** What a model made of one picture. */
+export type TryResult = { ok: true; texts: number; read: number; placed: number; seconds: number } | { ok: false; message: string };
+
 export function groupOf({ misread, placed, answered, seconds }: Pick<TestedModel, "misread" | "placed" | "answered" | "seconds">): Group {
   if (misread <= 0.02 && placed >= 0.85 && answered === 1 && seconds <= 15) return "recommended";
   return misread <= 0.05 && answered >= 0.9 ? "usable" : "not-recommended";

@@ -14,7 +14,8 @@ import { answerText, requestBody } from "../../src/endpoint/translator.ts";
 import { groupOf, type TestedModel } from "../../src/shared/tested-models.ts";
 import type { TranslationResult } from "../../src/shared/types.ts";
 import { MOST_AT_ONCE, Pace, StoppedError, type Attempt } from "./pace.ts";
-import { readPictures, type Picture } from "./pictures.ts";
+import type { TestPicture } from "../../src/core/test-picture.ts";
+import { readPictures } from "./pictures.ts";
 
 const USAGE = `Usage: npm run test-models -- --models <name,name> [--env <file with ENDPOINT_URL and ENDPOINT_KEY>] [--runs 3] [--pictures <name,name>]
        [--at-once ${String(MOST_AT_ONCE)}] [--answers <folder>] [--yes]`;
@@ -31,7 +32,7 @@ const savedAnswer = z.object({
 type Answer = z.infer<typeof savedAnswer>;
 interface Job {
   model: string;
-  picture: Picture;
+  picture: TestPicture;
   run: number;
   body: unknown;
   asked: string;

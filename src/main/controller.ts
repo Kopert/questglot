@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { score } from "../core/score.ts";
+import type { TestPicture } from "../core/test-picture.ts";
 import type { Translator } from "../core/translator.ts";
 import { withUserFact } from "../core/facts.ts";
 import { Navigation } from "../core/navigation.ts";
@@ -9,7 +11,7 @@ import { isKey, readAddress } from "../endpoint/address.ts";
 import type { Connection } from "../endpoint/request.ts";
 import { checkAccelerator } from "../shared/accelerator.ts";
 import type { ActionReply, AppState, FolderChoice, KeyState, Problem, ShortcutState, System, TranslatorChoice } from "../shared/state.ts";
-import type { ModelList } from "../shared/tested-models.ts";
+import type { ModelList, TryResult } from "../shared/tested-models.ts";
 import type { AccountStatus, Action, Crop, Profile, Usage, WindowFrame } from "../shared/types.ts";
 
 export interface Frame {
@@ -39,6 +41,7 @@ export interface ControllerOptions {
   makeClaude: (options: { claudePath: string; configDir: string | null; model: string }) => Translator;
   makeEndpoint: (options: Connection & { model: string }) => Translator;
   listModels: (connection: Connection) => Promise<ModelList>;
+  testPicture: () => Promise<TestPicture>;
   keyFile: { readonly state: KeyState; load: () => Promise<string | null>; save: (key: string | null) => Promise<void> };
 }
 
@@ -429,6 +432,23 @@ export class Controller {
     const list = await this.#o.listModels({ address, key: this.#key });
     if (list.ok && list.address !== address && this.settings.endpoint.address === address) await this.setEndpoint({ address: list.address });
     return list;
+  }
+
+  /** Waits its turn behind a capture under way. Changes nothing, whatever comes back. */
+  async testModel(): Promise<TryResult> {
+    const translator = this.#translator;
+    if (this.settings.translator !== "endpoint" || translator === unavailable) return { ok: false, message: "Set up the endpoint first." };
+    const { png, truth, context } = await this.#o.testPicture();
+    const size = { width: truth.width, height: truth.height };
+    let started = this.#o.now();
+    const outcome = await translator.translate({ png, ...size, original: size, context, onStart: () => { started = this.#o.now(); } });
+    if (outcome.ok) {
+      const { texts, read, placed } = score(outcome.result, truth);
+      return { ok: true, texts, read, placed, seconds: (this.#o.now() - started) / 1000 };
+    }
+    const { failure } = outcome;
+    if (failure.kind === "timeout") return { ok: false, message: "No answer came in time." };
+    return { ok: false, message: "message" in failure && failure.message !== undefined ? failure.message : "The answer could not be read." };
   }
 
   /** What is needed to translate, or null while something is missing. */

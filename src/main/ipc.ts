@@ -69,6 +69,7 @@ export function connectWindow({ window, controller, capture, store }: Connection
   };
   handle("command", (request) => perform({ window, controller }, command.parse(request)));
   handle("models", () => controller.models());
+  handle("test-model", () => controller.testModel());
   handle("login", () => controller.login());
   handle("state", () => controller.state);
   handle("image", (id) => {

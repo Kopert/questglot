@@ -68,6 +68,7 @@ export class EndpointTranslator implements Translator {
     const { model, now, timeoutMs, log } = this.#options;
     if (this.#stop.signal.aborted) return { ok: false, failure: STOPPED };
     const signal = AbortSignal.any([this.#stop.signal, AbortSignal.timeout(timeoutMs ?? TIMEOUT_MS)]);
+    request.onStart?.();
     let answer: Answer;
     try {
       answer = await send(this.#options, "/chat/completions", { body: requestBody(model, request), signal, now: now() });

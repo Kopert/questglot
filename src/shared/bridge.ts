@@ -1,6 +1,6 @@
 import type { Command } from "./commands.ts";
 import type { AppState } from "./state.ts";
-import type { ModelList } from "./tested-models.ts";
+import type { ModelList, TryResult } from "./tested-models.ts";
 import type { Crop, WindowFrame } from "./types.ts";
 
 /** A window or monitor that can be captured. `picture` is a small preview as a data URL, or empty. */
@@ -23,6 +23,8 @@ export interface Bridge {
   login(): Promise<{ opened: boolean; text: string } | null>;
   /** Asks the endpoint what it offers. */
   models(): Promise<ModelList>;
+  /** Sends one drawn picture to the chosen model. */
+  testModel(): Promise<TryResult>;
   state(): Promise<AppState>;
   onState(listener: (state: AppState) => void): void;
   image(captureId: string): Promise<Uint8Array>;

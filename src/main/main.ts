@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { findClaude, readAccount } from "../claude/account.ts";
 import { ClaudeTranslator } from "../claude/translator.ts";
 import { Store } from "../core/store.ts";
+import { readTestPicture } from "../core/test-picture.ts";
 import { listModels } from "../endpoint/models.ts";
 import { EndpointTranslator } from "../endpoint/translator.ts";
 import { APP_ID, APP_NAME, DESKTOP_ENTRY } from "../shared/identity.ts";
@@ -34,6 +35,7 @@ app.setPath("userData", data);
 app.setName(APP_NAME);
 if (process.platform === "win32") app.setAppUserModelId(APP_ID);
 if (process.platform === "linux") app.setDesktopName(DESKTOP_ENTRY);
+const pictureFolder = join(app.getAppPath(), "tools", "model-test", "pictures");
 const iconFile = join(app.getAppPath(), "assets", "icon.png");
 if (desktop.kde && app.isPackaged) {
   try {
@@ -104,6 +106,7 @@ async function start(): Promise<void> {
     openLogin: (options) => openLogin({ ...options, workDir }),
     keyFile: new KeyFile(join(data, "endpoint-key.json"), openKeyStore),
     listModels: (connection) => listModels(connection, AbortSignal.timeout(LIST_MS)),
+    testPicture: () => readTestPicture(pictureFolder, "small"),
     makeEndpoint: (options) => new EndpointTranslator({ ...options, now: Date.now, log: (text) => { console.error(text); } }),
     makeClaude: (options) => new ClaudeTranslator({ ...options, workDir, baseEnv: process.env, log: (text) => { console.error(text); } }),
   });

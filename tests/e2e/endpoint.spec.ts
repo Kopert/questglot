@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { FakeEndpoint } from "../support/fake-endpoint.ts";
+import { chat, FakeEndpoint } from "../support/fake-endpoint.ts";
+import { said } from "../support/samples.ts";
 import { expect, test as base } from "./app.ts";
 
 const test = base.extend<{ endpoint: { server: FakeEndpoint; address: string } }>({
@@ -135,4 +136,39 @@ test("a refused picture shows the words of the endpoint, and deleting it lets th
   await capture(page);
   await page.getByRole("button", { name: "Resume" }).click();
   await expect(page.getByText("t3", { exact: true })).toBeVisible();
+});
+
+test("a model can be tried, one request after the other", async ({ app, endpoint }) => {
+  let release = (): void => undefined;
+  endpoint.server.replies.push({ ...chat(JSON.stringify(said("銀の短剣", "Silver dagger"))), hold: new Promise((resolve) => { release = resolve; }) });
+  await app.prepare({ translator: "endpoint", endpoint: { address: endpoint.address, model: "some/model" } });
+  const page = await app.launch();
+  await app.chooseWindow(page);
+  await openSettings(page);
+  const button = settings(page).getByRole("button", { name: "Test this model" });
+  await button.click();
+  await expect(settings(page).getByRole("button", { name: "Testing…" })).toBeDisabled();
+  await expect.poll(() => endpoint.server.translations.length).toBe(1);
+  await settings(page).getByRole("button", { name: "Close" }).click();
+  await capture(page);
+  await expect(page.getByText("Translating…")).toBeVisible();
+  release();
+  await expect(page.getByText("t2", { exact: true })).toBeVisible();
+  expect(endpoint.server.translations).toHaveLength(2);
+  expect(endpoint.server.mostAtOnce).toBe(1);
+  expect((await app.store.loadSettings()).endpoint.model).toBe("some/model");
+});
+test("the result of a try is shown until something else is chosen", async ({ app, endpoint }) => {
+  endpoint.server.replies.push(chat(JSON.stringify(said("銀の短剣", "Silver dagger"))), { status: 401, body: { error: { message: "Unknown <b>key</b>" } } });
+  await app.prepare({ translator: "endpoint", endpoint: { address: endpoint.address, model: "some/model" } });
+  const page = await app.launch();
+  await openSettings(page);
+  const button = settings(page).getByRole("button", { name: "Test this model" });
+  await button.click();
+  await expect(settings(page)).toContainText(/Read 1 of 12 texts, placed 0 of 12, \d+\.\d s/);
+  await button.click();
+  await expect(settings(page).getByText("Unknown <b>key</b>")).toBeVisible();
+  await enter(page, "Address", "http://127.0.0.1:9/v1");
+  await expect(settings(page).getByText("Unknown <b>key</b>")).toBeHidden();
+  expect(endpoint.server.translations).toHaveLength(2);
 });

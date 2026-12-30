@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { isKey, readAddress } from "../endpoint/address.ts";
 import type { AppState, TranslatorChoice } from "../shared/state.ts";
+import type { TryResult } from "../shared/tested-models.ts";
 import { bridge } from "./bridge.ts";
 import { Field } from "./Field.tsx";
 import { ModelPicker } from "./ModelPicker.tsx";
@@ -71,6 +72,25 @@ function KeyField({ state }: { state: AppState }) {
   );
 }
 
+/** Give it the address and the model as key, so that a result never stands beside another model. */
+function ModelTest() {
+  const [testing, setTesting] = useState(false);
+  const [result, setResult] = useState<TryResult | null>(null);
+  const test = async (): Promise<void> => {
+    setTesting(true);
+    setResult(await bridge.testModel());
+    setTesting(false);
+  };
+  return (
+    <>
+      <button disabled={testing} title="Sends one drawn picture and compares the answer with what is written there" onClick={() => { void test(); }}>{testing ? "Testing…" : "Test this model"}</button>
+      {testing || result === null ? null : result.ok
+        ? <p>Read {result.read} of {result.texts} texts, placed {result.placed} of {result.texts}, {result.seconds.toFixed(1)} s</p>
+        : <p className="warning">{result.message}</p>}
+    </>
+  );
+}
+
 function EndpointFields({ state }: { state: AppState }) {
   const { address, host, model } = state.endpoint;
   const [refused, setRefused] = useState(false);
@@ -86,6 +106,7 @@ function EndpointFields({ state }: { state: AppState }) {
       {refused ? <p className="warning">This is not an address. It should look like https://example.com/v1</p> : null}
       <KeyField key={`key for ${host ?? ""}`} state={state} />
       <ModelPicker key={`models of ${address ?? ""}`} model={model} />
+      {address === null || model === null || state.endpoint.key === "lost" ? null : <ModelTest key={`test of ${model} at ${address}`} />}
       {host === null ? null : <p className="quiet">Pictures are sent to {host}.</p>}
     </>
   );

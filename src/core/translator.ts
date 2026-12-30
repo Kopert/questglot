@@ -7,6 +7,8 @@ export interface TranslationRequest extends Size {
   png: Uint8Array;
   original: Size;
   context: ContextPayload;
+  /** Called when its turn has come. */
+  onStart?: () => void;
 }
 export type Outcome = { ok: true; result: TranslationResult } | { ok: false; failure: Failure };
 export interface Translator {

@@ -6,7 +6,7 @@ const config: Configuration = {
   productName: APP_NAME,
   directories: { buildResources: "assets", output: "dist" },
   // Vite already puts every library into the build.
-  files: ["build/{main,preload,renderer}/**/*", "assets/icon.png", "package.json", "!node_modules/**/*"],
+  files: ["build/{main,preload,renderer}/**/*", "assets/icon.png", "tools/model-test/pictures/small.*", "package.json", "!node_modules/**/*"],
   extraFiles: [{ from: "LICENSE", to: "LICENSE.questglot.txt" }],
   electronLanguages: ["en-US"],
   // Packages are only attached to releases; the app does not update itself.
