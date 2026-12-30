@@ -61,7 +61,7 @@ Switch on **Settings → Questglot → URLs** and copy the URL for an action. In
 URL and tick the option to open it in the background. Any tool that can open a URL works, such as
 `curl http://127.0.0.1:4817/<secret>/capture`.
 
-The URLs work only on this computer, and contain a secret so that websites cannot trigger them. **Replace the secret** makes
+The URLs work only on the computer running Questglot, and contain a secret so that websites cannot trigger them. **Replace the secret** makes
 the old ones stop working.
 
 ## Portable mode
