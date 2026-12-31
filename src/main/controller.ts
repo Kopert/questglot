@@ -9,7 +9,7 @@ import { nextFactId, Queue, type Resize } from "../core/queue.ts";
 import { newProfile, newSecret, type Settings, type Store } from "../core/store.ts";
 import { isKey, readAddress } from "../endpoint/address.ts";
 import type { Connection } from "../endpoint/request.ts";
-import { perAction } from "../shared/actions.ts";
+import { ACTIONS, perAction } from "../shared/actions.ts";
 import { checkAccelerator } from "../shared/accelerator.ts";
 import type { ActionReply, AppState, FolderChoice, KeyState, Problem, ShortcutState, System, TranslatorChoice } from "../shared/state.ts";
 import type { ModelList, TryResult } from "../shared/tested-models.ts";
@@ -367,7 +367,7 @@ export class Controller {
   /** The system can have other keys than the ones saved here, such as after a change in its own settings. */
   async shortcutKeysFound(keys: Settings["shortcuts"]): Promise<void> {
     const { shortcuts } = this.settings;
-    if (keys.capture === shortcuts.capture && keys.previous === shortcuts.previous && keys.next === shortcuts.next && keys.view === shortcuts.view) return;
+    if (ACTIONS.every((action) => keys[action] === shortcuts[action])) return;
     await this.changeSettings({ shortcuts: keys });
   }
 

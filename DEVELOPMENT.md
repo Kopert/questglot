@@ -32,8 +32,8 @@ Automated tests do not cover these, so test them by hand when a change touches t
 - "On top" on KDE Wayland
 - updating over the last release, with existing data. A new action makes KDE ask about shortcuts once more.
 
-KDE's behaviour can be tried without touching the real desktop, in a separate Plasma session with its own D-Bus, home and settings folders.
-Shortcuts need the packaged app there, because KDE accepts them only from an app with a desktop entry.
+KDE's part can be tried beforehand without touching the real desktop: [docs/kde-testing.md](docs/kde-testing.md). Do that for every change to
+shortcuts, since it also covers updates and restarts.
 
 ## Releasing
 
@@ -48,9 +48,7 @@ Only when the user says so.
    there when the content is the same. Wait until the Check workflow on `master` has passed.
 5. Write the release notes: what is new, what is fixed, what happens when updating, and the files. Then
    `gh release edit v<x.y.z> --notes-file <file> --draft=false --latest`.
-6. Publishing creates the tag, which starts the Release workflow once more. Cancel that run, or it leaves a second draft
-   ([backlog](docs/backlog/0014-second-draft-after-publishing.md)).
-7. Check that the files can be downloaded without a login and have the digests that were tested.
+6. Check that the files can be downloaded without a login and have the digests that were tested.
 
 ## Dependencies
 

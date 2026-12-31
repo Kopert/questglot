@@ -23,6 +23,10 @@ test("joins the blocks of a capture and names the speaker", () => {
   const blocks = [{ source: "一", translation: "One", speaker: "Yuki", box: null }, { source: "二", translation: "Two", speaker: null, box: null }];
   expect(buildContext(profile(), [capture("a", { result: result({ blocks }) })]).recent).toEqual([{ source: "一\n二", translation: "Yuki: One\nTwo" }]);
 });
+test("a speaker that the translation already names is not named twice", () => {
+  const blocks = [{ source: "村長「娘が…」", translation: "Chief: My daughter…", speaker: "Chief", box: null }];
+  expect(buildContext(profile(), [capture("a", { result: result({ blocks }) })]).recent[0]?.translation).toBe("Chief: My daughter…");
+});
 test("copies languages, facts and the request to condense from the profile", () => {
   const p = profile({ targetLanguage: "Portuguese", sourceLanguage: "Japanese", facts: [fact("a")], condenseFacts: true });
   expect(buildContext(p, [])).toEqual({ targetLanguage: "Portuguese", sourceLanguage: "Japanese", facts: [fact("a")], recent: [], condenseFacts: true });

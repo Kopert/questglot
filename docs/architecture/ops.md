@@ -12,12 +12,14 @@ build, so the package carries no `node_modules`. Tests and scripts run the TypeS
 - Vitest for modules, Playwright for the real window. Neither uses a real account or endpoint.
 - The stand-in for Claude Code is a script. On Windows it is packed into a real `.exe` before the unit tests, because scripts cannot be started there.
 - With `APP_TEST=1`, and only when not packaged, the app captures its own window instead of asking for one.
+- On GitHub, `tests/e2e/warm-up.ts` starts the app once before the window tests, because the first start on a fresh machine can be slow.
+- [Tests on KDE](../kde-testing.md) run by hand, with the packaged app in a separate Plasma session.
 - The D-Bus client is also tested against a real, private `dbus-daemon` where one is installed.
 
 ## GitHub
 
 - **Check** (`check.yml`): types, lint, unit and window tests on Linux, for pull requests and `master`. Changes to documents alone do not start it.
-- **Release** (`release.yml`): by hand or for a `v*` tag. Checks and unit tests on Linux and Windows, both packages, a test of the installer, and a
+- **Release** (`release.yml`): only by hand. Checks and unit tests on Linux and Windows, both packages, a test of the installer, and a
   **draft** release. Publishing is done by hand.
 - Dependabot: one grouped request a week.
 

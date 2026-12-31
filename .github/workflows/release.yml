@@ -1,7 +1,6 @@
 name: Release
+# Only by hand: publishing a draft creates its tag, which must not start another build.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 permissions:
   contents: read

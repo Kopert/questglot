@@ -5,6 +5,7 @@ const wait = Number(process.env["E2E_WAIT"] ?? 5000);
 
 export default defineConfig({
   testDir: "tests/e2e",
+  ...(process.env["CI"] ? { globalSetup: "./tests/e2e/warm-up.ts" } : {}),
   outputDir: "test-results",
   timeout: 30_000,
   expect: { timeout: wait },
