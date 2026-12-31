@@ -8,7 +8,7 @@
 
 **Tech Stack:** as in the project (TypeScript, Electron, React, Zod, Vitest, Playwright). No new dependencies; Node's `fetch`.
 
-**Spec:** [endpoint-design.md](endpoint-design.md). Base design: [design.md](design.md).
+**Spec:** [2026-12-30-endpoints-design.md](../specs/2026-12-30-endpoints-design.md). Base design: [2026-12-29-questglot-design.md](../specs/2026-12-29-questglot-design.md).
 
 ## Global Constraints
 - Work on branch `openai-endpoint`. Commit each task and push it. Commits in UTC.

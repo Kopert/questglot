@@ -114,7 +114,8 @@ npm test         # unit tests
 npm run e2e      # tests of the real window
 ```
 
-No test uses a Claude account or a real endpoint: they run against stand-ins. [Design](docs/design.md) explains what the app does and why, the
-[endpoint design](docs/endpoint-design.md) how other models are used, and the [feasibility notes](docs/feasibility.md) what was tested on real desktops.
+No test uses a Claude account or a real endpoint: they run against stand-ins. [DEVELOPMENT.md](DEVELOPMENT.md) covers testing on real
+desktops and releases, [Architecture](docs/architecture/README.md) how the app works, and the [roadmap](docs/roadmap.md) what may come next.
+Agents start with [AGENTS.md](AGENTS.md).
 
 Licensed under the [MIT licence](LICENSE).

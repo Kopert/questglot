@@ -1,9 +1,9 @@
 # Questglot: design
 
-Status: approved by the user on 2026-12-29, with the View and account changes included below. Build plan: [build-plan.md](build-plan.md).
-Evidence and measurements: [feasibility.md](feasibility.md).
-Since version 0.2.0 an OpenAI-compatible endpoint can translate instead of Claude: [endpoint-design.md](endpoint-design.md), built after
-[endpoint-plan.md](endpoint-plan.md). Where this document says Claude, it describes that way of translating; the queue, history, context and
+Status: approved by the user on 2026-12-29, with the View and account changes included below. Build plan: [2026-12-29-first-version.md](../plans/2026-12-29-first-version.md).
+Evidence and measurements: [2026-12-29-feasibility.md](../notes/2026-12-29-feasibility.md).
+Since version 0.2.0 an OpenAI-compatible endpoint can translate instead of Claude: [2026-12-30-endpoints-design.md](2026-12-30-endpoints-design.md), built after
+[2026-12-30-endpoints.md](../plans/2026-12-30-endpoints.md). Where this document says Claude, it describes that way of translating; the queue, history, context and
 window are the same for both.
 Items marked **(proposed)** were filled in by the agent. Everything else came from the user or was agreed with them.
 
