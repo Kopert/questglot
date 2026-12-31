@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test } from "vitest";
@@ -38,6 +38,16 @@ test("asks only for what is missing, and never writes the key", async () => {
   expect(files).toHaveLength(4);
   const written = await Promise.all(files.map((name) => readFile(join(answers, name), "utf8")));
   expect([first.output, second.output, ...files, ...written].join("\n")).not.toContain(KEY);
+}, 20_000);
+test.each(['{"asked":"x","sec', '{"asked":7}'])("asks again when an answer was only half written: %s", async (half) => {
+  const args = ["--models", "a/one", "--runs", "1", "--pictures", "title", "--yes"];
+  await run(...args);
+  const [file = ""] = await readdir(answers);
+  await writeFile(join(answers, file), half);
+  const { code, output } = await run(...args);
+  expect(output).toContain("1 requests");
+  expect(code).toBe(0);
+  expect(endpoint.translations).toHaveLength(2);
 }, 20_000);
 test.each([401, 402])("stops at %i", async (status) => {
   endpoint.replies.push({ status, body: { error: { message: `No, ${KEY}` } } });

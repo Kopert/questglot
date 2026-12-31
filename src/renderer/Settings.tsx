@@ -6,6 +6,7 @@ import { run } from "./actions.ts";
 import { CaptureView } from "./CaptureView.tsx";
 import { CropSettings } from "./CropSettings.tsx";
 import { CaptureButtons } from "./CaptureButtons.tsx";
+import { Failures } from "./Failures.tsx";
 import { FactSettings } from "./FactSettings.tsx";
 import { Field } from "./Field.tsx";
 import { ShortcutSettings } from "./ShortcutSettings.tsx";
@@ -106,6 +107,7 @@ export function Settings({ state, onClose }: { state: AppState; onClose: () => v
             onClick={() => { show("game"); }}>{profile ? `Game: ${profile.name}` : "Game"}</button>
           <button ref={sharedTab} role="tab" aria-selected={game === null} tabIndex={game ? -1 : 0} onClick={() => { show("shared"); }}>Questglot</button>
         </div>
+        <Failures state={state} />
       </header>
       {game ? <GameSettings state={state} profile={game} /> : <SharedSettings state={state} />}
     </section>

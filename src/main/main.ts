@@ -12,7 +12,7 @@ import { APP_ID, APP_NAME, DESKTOP_ENTRY } from "../shared/identity.ts";
 import type { Action } from "../shared/types.ts";
 import { WindowCapture } from "./capture.ts";
 import { Controller } from "./controller.ts";
-import { dataFolder } from "./data-folder.ts";
+import { portableFolder } from "./data-folder.ts";
 import { connectWindow } from "./ipc.ts";
 import { KeyFile, type Crypt } from "./key-file.ts";
 import { openLogin } from "./login.ts";
@@ -25,9 +25,10 @@ import { measureFrame } from "./platform/window-frame.ts";
 import { Shortcuts } from "./shortcuts.ts";
 import { UrlServer } from "./url-server.ts";
 
-const usual = app.getPath("userData");
-const data = dataFolder({ appImage: process.env["APPIMAGE"], program: app.getPath("exe"), usual });
-const isPortable = data !== usual;
+const portable = portableFolder({ appImage: process.env["APPIMAGE"], program: app.getPath("exe") });
+const isPortable = portable !== null;
+// Electron creates the usual folder when it is asked for it, so in portable mode it is not asked.
+const data = portable ?? app.getPath("userData");
 const isTest = process.env["APP_TEST"] === "1" && !app.isPackaged;
 const LIST_MS = 15_000;
 const desktop = detectDesktop(process.platform, process.env, app.commandLine.getSwitchValue("ozone-platform"));

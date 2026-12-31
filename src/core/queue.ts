@@ -135,9 +135,24 @@ export class Queue {
 
   async remove(captureId: string): Promise<void> {
     const session = this.#current();
-    session.captures = session.captures.filter((capture) => capture.id !== captureId);
+    const capture = session.captures.find((c) => c.id === captureId);
+    if (!capture) return;
+    session.captures = session.captures.filter((c) => c !== capture);
     this.#changed();
-    await this.#store.deleteCapture(session.profile.id, captureId);
+    try {
+      await this.#store.deleteCapture(session.profile.id, captureId);
+    } catch (error) {
+      this.#putBack(session, capture);
+      throw error;
+    }
+  }
+
+  /** It is still on the disk. A translation that was under way may have ended without it. */
+  #putBack(session: Session, capture: Capture): void {
+    const back: Capture = capture.state === "translating" ? { ...capture, state: "waiting" } : capture;
+    session.captures = [...session.captures, back].toSorted((a, b) => (a.id < b.id ? -1 : 1));
+    this.#changed();
+    void this.#work();
   }
 
   async changeProfile(change: (profile: Profile) => Profile): Promise<void> {

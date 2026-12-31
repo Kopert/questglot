@@ -201,6 +201,40 @@ describe("looking at captures", () => {
     await controller.deleteCapture(controller.state.capture?.id ?? "");
     expect(controller.state).toMatchObject({ index: 1, count: 2, capture: { id: shown } });
   });
+  test("a capture that cannot be deleted stays, and this is reported", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await prepare();
+    for (let i = 0; i < 3; i += 1) await controller.run("capture");
+    await done().toBe("done");
+    const { capture } = controller.state;
+    const deleting = vi.spyOn(store, "deleteCapture").mockRejectedValueOnce(new Error("EACCES"));
+    await controller.deleteCapture(capture?.id ?? "");
+    expect(controller.state).toMatchObject({ index: 2, count: 3, notDeleted: "capture", capture: { id: capture?.id, state: "done" } });
+    await controller.run("previous");
+    const middle = controller.state.capture?.id ?? "";
+    deleting.mockRejectedValueOnce(new Error("EACCES"));
+    await controller.deleteCapture(middle);
+    expect(controller.state).toMatchObject({ index: 1, count: 3, capture: { id: middle } });
+    await controller.deleteCapture(middle);
+    expect(controller.state).toMatchObject({ count: 2, notDeleted: null });
+    deleting.mockRestore();
+    log.mockRestore();
+  });
+  test("a game that cannot be deleted stays open, and this is reported until it was read", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await prepare();
+    const { profile } = controller.state;
+    await controller.createProfile("Other");
+    await controller.openProfile(profile?.id ?? "");
+    const deleting = vi.spyOn(store, "deleteProfile").mockRejectedValueOnce(new Error("EACCES"));
+    await controller.deleteProfile(profile?.id ?? "");
+    expect(controller.state).toMatchObject({ profile: { id: profile?.id }, notDeleted: "game" });
+    expect(controller.state.profiles).toHaveLength(2);
+    controller.notDeletedSeen();
+    expect(controller.state.notDeleted).toBeNull();
+    deleting.mockRestore();
+    log.mockRestore();
+  });
   test("view is remembered between runs", async () => {
     expect(controller.state.overlay).toBe(false);
     await controller.run("view");

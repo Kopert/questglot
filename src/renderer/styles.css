@@ -90,6 +90,7 @@ code { display: block; width: 100%; padding: 8px; background: #000; border-radiu
 
 .settings { grid-template-columns: minmax(0, 1fr); justify-items: stretch; gap: 22px; padding-top: 0; }
 .settings > header { position: sticky; top: 0; z-index: 1; margin: 0 -16px; padding: 10px 16px 0; flex-wrap: wrap; background: var(--back); border-bottom: 1px solid var(--line); }
+.settings > header > .notice { flex: 1 1 100%; box-sizing: border-box; width: 100%; margin: 8px 0; }
 .settings > .quiet { margin-bottom: -8px; font-size: 13px; }
 .tabs { width: 100%; display: flex; gap: 4px; }
 .tabs button { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 6px 12px 8px; border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--quiet); }
@@ -97,7 +98,7 @@ code { display: block; width: 100%; padding: 8px; background: #000; border-radiu
 .tabs button:hover:not(:disabled) { color: var(--text); }
 .tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); }
 .tabs button:focus-visible { outline-offset: -2px; }
-.settings > section { display: grid; gap: 8px; justify-items: start; }
+.settings > section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start; }
 .settings h3 { font-size: 16px; font-weight: 600; color: var(--text); }
 .settings section > .quiet { font-size: 13px; }
 .field { width: 100%; display: grid; grid-template-columns: minmax(110px, 38%) 1fr; align-items: center; gap: 8px; }

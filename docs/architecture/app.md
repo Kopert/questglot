@@ -49,6 +49,8 @@ Plain files in the data folder, written by `src/core/store.ts`:
   so nothing goes to an account or a service they did not choose. A damaged profile starts afresh as "Recovered profile", with its history.
 - **A failed save stops nothing else.** Every save of settings, a game or the key goes through `Controller.#save`. The change is used, and the window
   says that it is not on the disk until a later save, or "Try again", works.
+- **A failed deletion is undone in the window:** the capture or game is shown again, with a notice. `Failures.tsx` shows such notices in the main window
+  and in Settings, which covers it.
 - A deleted game stays deleted, even if an answer for it arrives later.
 - New fields need a default, so that files of older versions keep loading.
 
@@ -57,3 +59,4 @@ Plain files in the data folder, written by `src/core/store.ts`:
 Normally `%APPDATA%\Questglot` or `~/.config/Questglot`. If a folder named `Questglot data` lies next to the `.AppImage` or `.exe`, that is used
 instead (`src/main/data-folder.ts`). This is the only switch for portable mode; there is no separate download. The app's own Claude folder
 is remembered by its role and not by its path, so the folder can be moved.
+Electron creates the usual folder when it is asked for its path, so in portable mode it is not asked.

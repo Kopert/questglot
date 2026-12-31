@@ -10,7 +10,7 @@ export function CaptureButtons({ capture }: { capture: Capture }) {
     return (
       <span className="question">
         <span>Delete this capture?</span>
-        <button className="small" onClick={() => { void bridge.command({ type: "delete-capture", id: capture.id }); }}>Delete it</button>
+        <button className="small" onClick={() => { setAsking(false); void bridge.command({ type: "delete-capture", id: capture.id }); }}>Delete it</button>
         <button className="small" onClick={() => { setAsking(false); }}>Keep</button>
       </span>
     );

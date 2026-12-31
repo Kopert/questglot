@@ -24,6 +24,14 @@ test("the first start asks for an account and sends nothing before the choice", 
   await expect(panel(page)).toContainText("name@example.com");
   expect(await app.claudeLog()).toContain(JSON.stringify(join(app.data, "claude")));
 });
+test("going back from the endpoint on the first start does not ask the same again", async ({ app }) => {
+  await app.settings({});
+  const page = await app.launch();
+  await translator(page).getByRole("button", { name: /An endpoint/ }).click();
+  await translator(page).getByRole("radio", { name: "Claude Code" }).click();
+  await expect(panel(page)).toContainText("Which Claude account should translate?");
+  expect(await app.claudeLog()).toBe("");
+});
 test("the first login ends with one clear step, without the choices from before", async ({ app }) => {
   const bin = join(app.data, "bin");
   await mkdir(bin);
