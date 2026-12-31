@@ -29,11 +29,14 @@ async function perform({ window, controller }: Pick<Connection, "window" | "cont
   switch (request.type) {
     case "run": await controller.run(request.action); break;
     case "resume": controller.resume(); break;
+    case "save-again": await controller.saveAgain(); break;
+    case "settings-reset-seen": controller.settingsResetSeen(); break;
     case "choose-folder": await chooseFolder(window, controller, request.choice); break;
     case "check-account": await controller.checkAccount(); break;
     case "confirm-account": await controller.confirmAccount(); break;
     case "refresh-usage": await controller.refreshUsage(); break;
     case "set-on-top": await controller.setOnTop(request.on); break;
+    case "leave-on-top": await controller.leaveOnTop(); break;
     case "set-shortcut": await controller.setShortcut(request.action, request.accelerator); break;
     case "try-shortcuts": controller.setTryingShortcuts(request.on); break;
     case "change-urls": await controller.changeUrls({

@@ -45,6 +45,12 @@ export interface AppState {
   frame: WindowFrame | null;
   onTop: boolean;
   onTopPossible: boolean;
+  /** The last try to change it did not work. `onTop` says how the window is. */
+  onTopFailed: boolean;
+  /** Something that was changed is not on the disk. */
+  unsaved: boolean;
+  /** How much of the settings was damaged at the start, until the user has read it. */
+  settingsReset: "some" | "all" | null;
   shortcuts: Record<Action, { accelerator: string | null; state: ShortcutState; presses: number }>;
   model: string;
   claudePath: string | null;

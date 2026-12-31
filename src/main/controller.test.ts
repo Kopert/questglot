@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from "vitest";
@@ -26,7 +26,7 @@ const urls = { start: vi.fn((_port: number, _secret: string) => Promise.resolve(
 const system = { platform: "linux" as const, wayland: true, kde: true };
 const unset = { state: "unset", presses: 0 } as const;
 const shortcuts = { states: { capture: unset, previous: unset, next: unset, view: unset, redo: unset }, load: vi.fn(), set: vi.fn() };
-const setOnTop = vi.fn((_on: boolean): Promise<"applied" | "unsupported"> => Promise.resolve("applied"));
+const setOnTop = vi.fn((_on: boolean): Promise<"applied" | "unsupported" | "failed"> => Promise.resolve("applied"));
 const grab = vi.fn(async (_crop: Crop): Promise<Frame | null> => { frames += 1; return { png: new Uint8Array([frames]), width: 640, height: 480 }; });
 
 const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -473,6 +473,33 @@ describe("shortcuts and always on top", () => {
     await controller.setOnTop(false);
     expect(controller.state).toMatchObject({ onTop: false, onTopPossible: false });
   });
+  test("always on top that fails once at the start is kept for the next one, and can be tried again", async () => {
+    await controller.setOnTop(true);
+    const again = make();
+    await again.start();
+    setOnTop.mockResolvedValueOnce("failed");
+    await again.windowReady();
+    expect(again.state).toMatchObject({ onTop: false, onTopPossible: true, onTopFailed: true });
+    expect((await store.loadSettings()).onTop).toBe(true);
+    await again.setOnTop(true);
+    expect(again.state).toMatchObject({ onTop: true, onTopFailed: false });
+    await again.stop();
+  });
+  test("after a failure the user can leave the window as it is", async () => {
+    setOnTop.mockResolvedValueOnce("failed");
+    await controller.setOnTop(true);
+    expect((await store.loadSettings()).onTop).toBe(true);
+    await controller.leaveOnTop();
+    expect(controller.state).toMatchObject({ onTop: false, onTopFailed: false });
+    expect((await store.loadSettings()).onTop).toBe(false);
+  });
+  test("a window that could not be taken from the top is still shown as on top", async () => {
+    await controller.setOnTop(true);
+    setOnTop.mockResolvedValueOnce("failed");
+    await controller.setOnTop(false);
+    expect(controller.state).toMatchObject({ onTop: true, onTopFailed: true });
+    expect((await store.loadSettings()).onTop).toBe(false);
+  });
   test("always on top is applied again when the window is ready", async () => {
     await controller.windowReady();
     expect(setOnTop).not.toHaveBeenCalled();
@@ -481,6 +508,68 @@ describe("shortcuts and always on top", () => {
     await controller.windowReady();
     expect(setOnTop).toHaveBeenCalledWith(true);
   });
+});
+
+describe("a disk that is full", () => {
+  const full = new Error("ENOSPC: no space left on device");
+  beforeEach(() => { vi.spyOn(console, "error").mockImplementation(() => undefined); });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  test("does not keep a changed setting from working, but is reported until it is saved", async () => {
+    const save = vi.spyOn(store, "saveSettings").mockRejectedValue(full);
+    expect(await controller.run("view")).toEqual({ ok: true });
+    expect(controller.state).toMatchObject({ overlay: true, unsaved: true });
+    await controller.saveAgain();
+    expect(controller.state.unsaved).toBe(true);
+    save.mockRestore();
+    await controller.saveAgain();
+    expect(controller.state.unsaved).toBe(false);
+    expect((await store.loadSettings()).overlay).toBe(true);
+  });
+  test("is reported for facts and new games, also when other things can be saved", async () => {
+    const save = vi.spyOn(store, "saveProfile").mockRejectedValue(full);
+    await prepare();
+    await controller.saveFact(null, "Yuki is a cat");
+    await controller.run("view");
+    expect(controller.state).toMatchObject({ unsaved: true, profile: { name: "Game", facts: [{ text: "Yuki is a cat" }] } });
+    save.mockRestore();
+    await controller.saveAgain();
+    expect(controller.state.unsaved).toBe(false);
+    expect(await store.listProfiles()).toMatchObject([{ name: "Game", facts: [{ text: "Yuki is a cat" }] }]);
+  });
+  test("does not leave translation paused after a change of the translator", async () => {
+    await prepare();
+    await controller.setEndpoint({ address: "https://a.example/v1", model: "m1" });
+    vi.spyOn(store, "saveSettings").mockRejectedValue(full);
+    await controller.setTranslator("endpoint");
+    await controller.setEndpoint({ model: "m2" });
+    expect(endpoints.map((e) => e.options.model)).toEqual(["m1", "m2"]);
+    expect(controller.state.queue.state).toBe("idle");
+    await controller.setTranslator("claude");
+    await controller.chooseFolder({ mode: "default" });
+    expect(translators.at(-1)?.configDir).toBeNull();
+    expect(controller.state.queue.state).toBe("idle");
+  });
+  test("does not keep a new key from being used", async () => {
+    await controller.setTranslator("endpoint");
+    await controller.setEndpoint({ address: "https://a.example/v1", model: "m1" });
+    keyFile.save.mockRejectedValueOnce(full);
+    await controller.setEndpointKey("sk-1");
+    expect(endpoints.at(-1)?.options.key).toBe("sk-1");
+    expect(controller.state.unsaved).toBe(true);
+    await controller.saveAgain();
+    expect(savedKey).toBe("sk-1");
+    expect(controller.state.unsaved).toBe(false);
+  });
+});
+test("damaged settings are reported until the user has read it", async () => {
+  await writeFile(join(root, "settings.json"), "{");
+  const again = make();
+  await again.start();
+  expect(again.state.settingsReset).toBe("all");
+  again.settingsResetSeen();
+  expect(again.state.settingsReset).toBeNull();
+  await again.stop();
 });
 
 describe("URLs", () => {

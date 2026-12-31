@@ -23,10 +23,13 @@ It needs a computer with Plasma 6 on Wayland, PipeWire with WirePlumber, Spectac
 | `update-accept` | after an update that adds an action, KDE asks once and all keys work, also after a restart. Needs an `OLD` without Redo, so 0.1.0. |
 | `update-decline` | the keys from before keep working when the user declines, and KDE does not ask again. Needs the same `OLD`. |
 | `key-changed-in-kde` | a key changed in KDE's settings is used and saved |
+| `on-top` | "On top" is remembered, also when KDE does not answer at one start |
+| `start-while-quitting` | the app comes back when it is started while it still quits |
 
 ## Writing a scenario
 
 A file in `tools/kde-test/scenarios` with one line per start of the app: `run <label> old|new <step>...`
+With `new-without-kwin` in place of `new`, KDE does not answer calls for "On top" until the step `kwin~back`.
 
 | Step | Does |
 |---|---|
@@ -36,6 +39,10 @@ A file in `tools/kde-test/scenarios` with one line per start of the app: `run <l
 | `kde-key~<action>~<number>` | Changes a key the way KDE's settings do. The numbers are KDE's; `src/main/platform/kde-keys.ts` explains them. |
 | `presses~<action>~<n>` | Checks how many presses arrived since this start |
 | `key~<action>~<key>`, `saved~<action>~<key>` | Checks the key that the app shows, or has saved |
+| `on-top~on`, `on-top~off` | Switches "On top" in the app |
+| `state~<name>~<value>` | Checks a plain value of the app's state, such as `state~onTop~true` |
+| `click-button~<text>` | Clicks a button in the app's window |
+| `stream` | Makes the app believe that a game window is chosen |
 | `picture~<name>` | Takes a picture of the screen |
 | `wait~<ms>` | Waits |
 

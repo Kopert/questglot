@@ -38,6 +38,26 @@ describe("settings", () => {
     expect((await store.loadSettings()).configDir).toEqual({ mode: "unset" });
     expect(await readFile(join(root, "settings.json.damaged"), "utf8")).toBe('{"model":');
   });
+  test("keep what is still valid when one value is damaged", async () => {
+    const settings = { ...await store.loadSettings(), configDir: { mode: "own" as const }, confirmedAccount: "a@example.com", overlay: true };
+    await writeFile(join(root, "settings.json"), JSON.stringify({ ...settings, model: 7, onTop: "yes" }));
+    expect(await store.loadSettings()).toEqual({ ...settings, model: "haiku", onTop: false });
+    expect(store.settingsReset).toBe("some");
+    expect(await readFile(join(root, "settings.json.damaged"), "utf8")).toContain('"onTop":"yes"');
+    const again = new Store(root);
+    expect(await again.loadSettings()).toEqual({ ...settings, model: "haiku", onTop: false });
+    expect(again.settingsReset).toBeNull();
+  });
+  test.each(["{", "[]", "null", "{}"])("are all reset when nothing in them can be used: %s", async (text) => {
+    await writeFile(join(root, "settings.json"), text);
+    expect((await store.loadSettings()).configDir).toEqual({ mode: "unset" });
+    expect(store.settingsReset).toBe("all");
+  });
+  test.each([{ confirmedAccount: 7 }, { translator: "other" }])("ask for the account again when it is not certain which translator was chosen: %j", async (damage) => {
+    const settings = { ...await store.loadSettings(), configDir: { mode: "default" }, confirmedAccount: "a@example.com" };
+    await writeFile(join(root, "settings.json"), JSON.stringify({ ...settings, ...damage }));
+    expect(await store.loadSettings()).toMatchObject({ translator: "claude", configDir: { mode: "unset" }, confirmedAccount: null });
+  });
   test("saved at the same moment end with the last one", async () => {
     const settings = await store.loadSettings();
     await Promise.all(["a", "b", "c", "d", "e"].map((model) => store.saveSettings({ ...settings, model })));

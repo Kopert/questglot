@@ -18,8 +18,8 @@ Start with [docs/architecture/README.md](docs/architecture/README.md) (how it wo
    Its description says what changed, which checks ran with what result, and what the user should test. Add the user's results when they come.
 6. The user tests on real desktops where that matters: capture, shortcuts, login and key storage, on KDE Plasma (Wayland) and Windows.
    Give them a file to copy and short, numbered steps.
-7. Merge only when the user says so: `TZ=UTC gh pr merge <n> --squash --delete-branch`, then check with
-   `git log -1` that the new commit carries a time in UTC. The pull request also updates the living documents.
+7. Merge only when the user says so: `gh pr merge <n> --squash --delete-branch`. GitHub makes that commit and
+   chooses its time zone. The pull request also updates the living documents.
 8. Releases are described in [DEVELOPMENT.md](DEVELOPMENT.md). Publishing one always needs the user's word.
 
 ## Rules

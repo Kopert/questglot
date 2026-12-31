@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, globalShortcut, nativeImage, safeStorage, session } from "electron";
+import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { findClaude, readAccount } from "../claude/account.ts";
@@ -67,9 +68,23 @@ function openKeyStore(): Crypt | null {
   return { encrypt: (text) => safeStorage.encryptString(text), decrypt: (bytes) => safeStorage.decryptString(Buffer.from(bytes)) };
 }
 
+/** Everything is saved by now. `app.relaunch` does nothing in an AppImage, whose files are gone once it has ended. */
+function startAgain(): void {
+  app.releaseSingleInstanceLock();
+  const next = spawn(process.env["APPIMAGE"] ?? process.execPath, process.argv.slice(1), { detached: true, stdio: "ignore" });
+  next.on("error", (error) => { console.error("The app could not start again:", error); });
+  next.unref();
+}
+
 async function start(): Promise<void> {
   const window = createWindow();
+  let quitting: "no" | "stopping" | "ready" = "no";
+  let startsAgain = false;
   app.on("second-instance", () => {
+    if (quitting !== "no" || window.isDestroyed()) {
+      startsAgain = true; // The program that was just started has given way to this one, so this one has to come back.
+      return;
+    }
     if (window.isMinimized()) window.restore();
     window.show();
     window.focus();
@@ -114,7 +129,6 @@ async function start(): Promise<void> {
   connectWindow({ window, controller, capture, store });
   window.on("focus", () => { void controller.checkAccountAfterFocus(); });
 
-  let quitting: "no" | "stopping" | "ready" = "no";
   app.on("before-quit", (event) => {
     if (quitting === "ready") return;
     event.preventDefault();
@@ -122,10 +136,19 @@ async function start(): Promise<void> {
     quitting = "stopping";
     if (kdeShortcuts) kdeShortcuts.close();
     else globalShortcut.unregisterAll();
-    void controller.stop().finally(() => { quitting = "ready"; app.quit(); });
+    void controller.stop().finally(() => {
+      quitting = "ready";
+      if (startsAgain) startAgain();
+      app.quit();
+    });
   });
 
-  await window.loadFile(join(import.meta.dirname, "../renderer/index.html"));
+  try {
+    await window.loadFile(join(import.meta.dirname, "../renderer/index.html"));
+  } catch (error) {
+    if (!window.isDestroyed()) throw error;
+  }
+  if (window.isDestroyed()) return; // Closed before it was ready.
   await controller.windowReady();
   await controller.checkAccount();
 }
