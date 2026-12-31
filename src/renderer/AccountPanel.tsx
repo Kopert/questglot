@@ -60,7 +60,7 @@ function Login({ loggedIn }: { loggedIn: boolean }) {
 }
 
 /** The very first question. Nothing is sent anywhere before the choices that follow it. */
-function TranslatorChoices({ onClaude, onClose }: { onClaude: () => void; onClose: () => void }) {
+export function TranslatorChoices({ onClaude, onClose }: { onClaude: () => void; onClose: () => void }) {
   return (
     <section className="panel" aria-label="Translator">
       <h2>What should translate?</h2>
@@ -90,9 +90,7 @@ export function AccountPanel({ state, firstStart, onClose }: { state: AppState; 
     setShownLogin(login);
     setChanging(false);
   }
-  const [claudeChosen, setClaudeChosen] = useState(!firstStart);
   const loggedIn = account?.state === "ready";
-  if (folder.mode === "unset" && !claudeChosen) return <TranslatorChoices onClaude={() => { setClaudeChosen(true); }} onClose={onClose} />;
   if (folder.mode === "unset") {
     return (
       <section className="panel" aria-label="Claude account">

@@ -93,7 +93,8 @@ test("a name that is not in the list can be used, also without any list", async 
   await page.getByLabel("Search models").fill("my/model:7b");
   await page.getByRole("button", { name: "Use “my/model:7b”" }).click();
   await expect(page.getByRole("button", { name: "my/model:7b" })).toBeVisible();
-  expect((await app.store.loadSettings()).endpoint.model).toBe("my/model:7b");
+  // The window shows a change before it is saved.
+  await expect.poll(async () => (await app.store.loadSettings()).endpoint.model).toBe("my/model:7b");
 });
 test("switching to Claude and back keeps what was entered", async ({ app, endpoint }) => {
   await app.prepare({ translator: "endpoint", endpoint: { address: endpoint.address, model: "some/model" } });

@@ -83,6 +83,17 @@ test("a long game name keeps both tabs in view", async ({ app }) => {
   expect((box?.x ?? 0) + (box?.width ?? 999)).toBeLessThanOrEqual(340);
   expect(box?.height).toBeLessThan(45);
 });
+test("nothing in the settings is wider than the smallest window", async ({ app }) => {
+  await app.prepare();
+  const page = await app.launch();
+  await app.electron.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]?.setContentSize(340, 760); });
+  await page.getByRole("button", { name: "Settings" }).click();
+  const tooWide = () => settings(page).evaluate((panel) => panel.scrollWidth - panel.clientWidth);
+  for (const name of [/^Game/, "Questglot"]) {
+    await settings(page).getByRole("tab", { name }).click();
+    await expect.poll(tooWide).toBe(0);
+  }
+});
 test("languages are saved, and an empty source language means automatic", async ({ app }) => {
   await app.prepare();
   const page = await open(app);

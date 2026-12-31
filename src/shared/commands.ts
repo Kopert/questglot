@@ -13,6 +13,7 @@ export const command = z.discriminatedUnion("type", [
   z.object({ type: z.literal("resume") }),
   z.object({ type: z.literal("save-again") }),
   z.object({ type: z.literal("settings-reset-seen") }),
+  z.object({ type: z.literal("not-deleted-seen") }),
   z.object({ type: z.literal("choose-folder"), choice: z.enum(["own", "default", "other"]) }),
   z.object({ type: z.literal("check-account") }),
   z.object({ type: z.literal("confirm-account") }),

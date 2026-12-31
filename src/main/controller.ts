@@ -90,6 +90,7 @@ export class Controller {
   /** What has changes that could not be saved. */
   readonly #unsaved = new Set<"settings" | "game" | "key">();
   #settingsReset: AppState["settingsReset"] = null;
+  #notDeleted: AppState["notDeleted"] = null;
   #streaming = false;
   #repeats = 0;
   #frame: WindowFrame | null = null;
@@ -144,6 +145,7 @@ export class Controller {
       onTopFailed: this.#onTopFailed,
       unsaved: this.#unsaved.size > 0,
       settingsReset: this.#settingsReset,
+      notDeleted: this.#notDeleted,
       shortcuts: this.#shortcutStates(),
       model: this.settings.model,
       claudePath: this.settings.claudePath,
@@ -282,7 +284,11 @@ export class Controller {
     const index = this.#queue.captures.findIndex((capture) => capture.id === captureId);
     if (index < 0) return;
     this.#navigation.removed(index, this.#queue.captures.length - 1);
-    await this.#queue.remove(captureId);
+    if (await this.#delete("capture", this.#queue.remove(captureId))) return;
+    const { captures } = this.#queue;
+    const back = captures.findIndex((capture) => capture.id === captureId);
+    if (back >= 0) this.#navigation.putBack(back, captures.length); // Unless another game was opened meanwhile.
+    this.#changed();
   }
 
   // Profiles
@@ -317,9 +323,10 @@ export class Controller {
   async deleteProfile(id: string): Promise<void> {
     const wasOpen = this.#queue.profile?.id === id;
     if (wasOpen) this.#queue.close();
-    await this.#o.store.deleteProfile(id);
-    this.#profiles = this.#profiles.filter((profile) => profile.id !== id);
-    const [next] = this.#profiles;
+    const isDeleted = await this.#delete("game", this.#o.store.deleteProfile(id));
+    // After a failure only the disk knows what is left of it.
+    this.#profiles = isDeleted ? this.#profiles.filter((profile) => profile.id !== id) : await this.#o.store.listProfiles();
+    const next = this.#profiles.find((profile) => profile.id === id) ?? this.#profiles[0];
     if (wasOpen && next) await this.openProfile(next.id);
     this.#changed();
   }
@@ -366,6 +373,24 @@ export class Controller {
 
   #saveKey(): Promise<void> {
     return this.#save("key", this.#o.keyFile.save(this.#key, originOf(this.settings.endpoint.address)));
+  }
+
+  /** False when it is still on the disk. The window says so. */
+  async #delete(what: "capture" | "game", deleting: Promise<void>): Promise<boolean> {
+    this.#notDeleted = null;
+    try {
+      await deleting;
+    } catch (error) {
+      console.error(`The ${what} could not be deleted:`, error);
+      this.#notDeleted = what;
+    }
+    this.#changed();
+    return this.#notDeleted === null;
+  }
+
+  notDeletedSeen(): void {
+    this.#notDeleted = null;
+    this.#changed();
   }
 
   settingsResetSeen(): void {

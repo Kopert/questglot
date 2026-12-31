@@ -60,14 +60,12 @@ function readOptions() {
 }
 
 async function readAnswer({ file, asked }: Job): Promise<Answer | null> {
-  let text: string;
   try {
-    text = await readFile(file, "utf8");
+    const answer = savedAnswer.parse(JSON.parse(await readFile(file, "utf8")));
+    return answer.asked === asked ? answer : null;
   } catch {
-    return null;
+    return null; // Not there, or only half written when the test was stopped.
   }
-  const answer = savedAnswer.parse(JSON.parse(text));
-  return answer.asked === asked ? answer : null;
 }
 
 /** Asks once. Throws when asking again, or asking for anything else, would be of no use. */

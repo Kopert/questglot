@@ -49,6 +49,8 @@ export interface AppState {
   onTopFailed: boolean;
   /** Something that was changed is not on the disk. */
   unsaved: boolean;
+  /** What could not be deleted from the disk, until the user has read it. */
+  notDeleted: "capture" | "game" | null;
   /** How much of the settings was damaged at the start, until the user has read it. */
   settingsReset: "some" | "all" | null;
   shortcuts: Record<Action, { accelerator: string | null; state: ShortcutState; presses: number }>;

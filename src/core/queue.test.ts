@@ -255,6 +255,22 @@ describe("opening and changing", () => {
     expect(queue.captures).toEqual([]);
     expect(await store.loadCaptures("p1")).toEqual({ captures: [], damaged: [] });
   });
+  test("a capture that could not be deleted while it was translated is translated after all", async () => {
+    let release = (): void => undefined;
+    translator.hold = new Promise((resolve) => { release = resolve; });
+    const { id } = await queue.add(png(1), size);
+    await expect.poll(() => translator.requests.length).toBe(1);
+    const { promise, reject } = Promise.withResolvers<undefined>();
+    const deleting = vi.spyOn(store, "deleteCapture").mockReturnValueOnce(promise.then(() => undefined));
+    const removed = queue.remove(id);
+    translator.hold = null;
+    release();
+    await settled();
+    reject(new Error("EACCES"));
+    await expect(removed).rejects.toThrow("EACCES");
+    await expect.poll(states).toEqual(["done"]);
+    deleting.mockRestore();
+  });
   test("damaged captures are reported", async () => {
     await queue.add(png(1), size);
     await settled();

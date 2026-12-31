@@ -26,6 +26,12 @@ export class Navigation {
     if (index < this.#index || this.#index >= count) this.#index -= 1;
   }
 
+  /** Back to a capture that turned out not to be gone. */
+  putBack(index: number, count: number): void {
+    this.#count = count;
+    this.#index = index;
+  }
+
   previous(): void {
     this.#index = Math.max(this.#index - 1, Math.min(0, this.#count - 1));
   }

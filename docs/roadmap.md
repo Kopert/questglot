@@ -21,21 +21,18 @@ What is released and what may come next. Update it in the same pull request as t
 - [0007 Errors while saving are not shown](backlog/0007-save-errors.md)
 - [0008 One failed call switches "On top" off](backlog/0008-on-top-failure.md)
 - [0011 Starting the app while it quits](backlog/0011-start-while-quitting.md)
+- [0004 The first start asks the same question twice](backlog/0004-first-start-question.md)
+- [0005 A half-written answer stops the model test](backlog/0005-half-written-answer.md)
+- [0012 Portable mode leaves an empty folder](backlog/0012-portable-empty-folder.md)
+- [0017 A failed deletion is not shown](backlog/0017-failed-deletions.md)
 
 ## Next
 
-The user named [better cost estimates](backlog/0001-cost-estimates.md) as wanted later. The small bugs in the backlog come
-first.
+The user named [better cost estimates](backlog/0001-cost-estimates.md) as wanted later. No known bugs are left.
 
 ## Backlog
 
 **Wishes and ideas**
 - [0001 Better cost estimates](backlog/0001-cost-estimates.md)
-- [0015 Small local models that find no text](backlog/0015-small-local-models.md)
-
-**Known bugs, all small**
-- [0004 The first start asks the same question twice](backlog/0004-first-start-question.md)
-- [0005 A half-written answer stops the model test](backlog/0005-half-written-answer.md)
 - [0009 A pause is explained only while captures wait](backlog/0009-unexplained-pause.md)
-- [0012 Portable mode leaves an empty folder](backlog/0012-portable-empty-folder.md)
-- [0017 A failed deletion is not shown](backlog/0017-failed-deletions.md)
+- [0015 Small local models that find no text](backlog/0015-small-local-models.md)

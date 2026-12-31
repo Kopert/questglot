@@ -31,6 +31,7 @@ async function perform({ window, controller }: Pick<Connection, "window" | "cont
     case "resume": controller.resume(); break;
     case "save-again": await controller.saveAgain(); break;
     case "settings-reset-seen": controller.settingsResetSeen(); break;
+    case "not-deleted-seen": controller.notDeletedSeen(); break;
     case "choose-folder": await chooseFolder(window, controller, request.choice); break;
     case "check-account": await controller.checkAccount(); break;
     case "confirm-account": await controller.confirmAccount(); break;

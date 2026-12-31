@@ -1,10 +1,11 @@
 import { useState } from "react";
 import type { Source } from "../shared/bridge.ts";
 import type { AppState } from "../shared/state.ts";
-import { AccountPanel, accountText } from "./AccountPanel.tsx";
+import { AccountPanel, accountText, TranslatorChoices } from "./AccountPanel.tsx";
 import { ActionBar } from "./ActionBar.tsx";
 import { bridge } from "./bridge.ts";
 import { CaptureView, ShotView } from "./CaptureView.tsx";
+import { Failures } from "./Failures.tsx";
 import { GamePicker } from "./GamePicker.tsx";
 import { endpointText, MISSING, pauseText, PROBLEMS, usageText } from "./messages.ts";
 import { Settings } from "./Settings.tsx";
@@ -32,25 +33,6 @@ function Notices({ state, onAccount, onWindow }: { state: AppState; onAccount: (
           {missing === "account" ? <button className="primary" onClick={onAccount}>Choose account</button> : null}
         </div>
       ) : state.problem ? <p className="notice" role="alert">{PROBLEMS[state.problem]}</p> : null}
-      {state.unsaved ? (
-        <div className="notice" role="alert">
-          <p>Changes could not be saved and may be lost. Is the disk full?</p>
-          <button onClick={() => { void bridge.command({ type: "save-again" }); }}>Try again</button>
-        </div>
-      ) : null}
-      {state.settingsReset ? (
-        <div className="notice" role="alert">
-          <p>{state.settingsReset === "all" ? "The settings were damaged and had to be reset." : "Some settings were damaged and had to be reset. Please check them."}</p>
-          <button onClick={() => { void bridge.command({ type: "settings-reset-seen" }); }}>OK</button>
-        </div>
-      ) : null}
-      {state.onTopFailed ? (
-        <div className="notice" role="alert">
-          <p>{state.onTop ? "“On top” could not be switched off." : "“On top” could not be switched on."}</p>
-          <button onClick={() => { void bridge.command({ type: "set-on-top", on: !state.onTop }); }}>Try again</button>
-          <button onClick={() => { void bridge.command({ type: "leave-on-top" }); }}>Leave it</button>
-        </div>
-      ) : null}
       {pause && state.waiting > 0 && !needsEndpoint ? (
         <div className="notice" role="status">
           <p>{pause}</p>
@@ -69,6 +51,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState<boolean | null>(null);
   const [firstStart, setFirstStart] = useState(false);
+  const [translatorChosen, setTranslatorChosen] = useState(false);
   const { shot, isNew } = useShot(state);
   if (!state) return null;
   // On the first start the panel is open, and stays open after the choice to show what came of it.
@@ -78,6 +61,8 @@ export function App() {
     setAccountOpen(isFirst);
     setFirstStart(isFirst);
   }
+  // Who went on to the endpoint has answered the first question, also when they come back from there.
+  if (!translatorChosen && state.translator === "endpoint") setTranslatorChosen(true);
   const pickWindow = async (): Promise<void> => {
     const list = await bridge.sources();
     if (list) setSources(list);
@@ -90,12 +75,14 @@ export function App() {
         <button onClick={() => { void pickWindow(); }}>Window…</button>
       </header>
       {settingsOpen ? <Settings state={state} onClose={() => { setSettingsOpen(false); }} /> : null}
-      {accountOpen ? <Panel state={state} firstStart={firstStart} onClose={() => { setAccountOpen(false); setFirstStart(false); }} /> : null}
+      {accountOpen && firstStart && !translatorChosen && state.folder.mode === "unset"
+        ? <TranslatorChoices onClaude={() => { setTranslatorChosen(true); }} onClose={() => { setAccountOpen(false); setFirstStart(false); }} /> : accountOpen ? <Panel state={state} firstStart={firstStart} onClose={() => { setAccountOpen(false); setFirstStart(false); }} /> : null}
       {sources ? <WindowPicker sources={sources} receiver={state.translator === "claude" ? "Claude" : (state.endpoint.host ?? "the endpoint")} onClose={() => { setSources(null); }} /> : null}
       {shot && isNew ? <ShotView picture={shot.picture} /> : state.capture
         ? <CaptureView capture={state.capture} overlay={state.overlay} shot={shot} />
         : <div className="picture empty">{state.streaming && state.profile ? "Ready to capture" : "No captures yet"}</div>}
       <ActionBar state={state} />
+      {settingsOpen ? null : <Failures state={state} />}
       <Notices state={state} onAccount={() => { setAccountOpen(true); }} onWindow={() => { void pickWindow(); }} />
       <TextPanel capture={state.capture} isNew={isNew} />
       <footer>
