@@ -8,7 +8,7 @@
 
 **Tech Stack:** Electron, TypeScript 7, React, Vite, Zod, Vitest, Playwright, oxlint with type-aware rules, electron-builder.
 
-**Spec:** [design.md](design.md). Evidence and message formats: [feasibility.md](feasibility.md).
+**Spec:** [2026-12-29-questglot-design.md](../specs/2026-12-29-questglot-design.md). Evidence and message formats: [2026-12-29-feasibility.md](../notes/2026-12-29-feasibility.md).
 
 ## Global Constraints
 

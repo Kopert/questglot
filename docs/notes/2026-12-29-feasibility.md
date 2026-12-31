@@ -1,6 +1,6 @@
 # Feasibility notes (2026-12-29)
 
-Test results and decisions that led to the [design](design.md).
+Test results and decisions that led to the [design](../specs/2026-12-29-questglot-design.md).
 
 ## Claude Pro subscription
 - Works through headless Claude Code (`claude -p`) with the normal Pro login; no API key.
@@ -144,7 +144,7 @@ up to 9 in parallel. Output: source, English, pixel box, new facts, note. Median
 - Whether the 640x508 capture includes a title bar.
 
 ## Alternatives
-Other models through an OpenAI-compatible endpoint were tried on 2026-12-30: [endpoint-design.md](endpoint-design.md).
+Other models through an OpenAI-compatible endpoint were tried on 2026-12-30: [2026-12-30-endpoints-design.md](../specs/2026-12-30-endpoints-design.md).
 
 - Claude API key: same models, pay per use, separate from the Pro limits.
 - Gemini API: has a free tier; limits not confirmed from Google's own page.

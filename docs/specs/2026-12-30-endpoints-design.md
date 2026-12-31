@@ -1,6 +1,6 @@
 # Endpoints as a second translator: design
 
-Status: approved by the user on 2026-12-30. Build plan: [endpoint-plan.md](endpoint-plan.md). Branch: `openai-endpoint`. Extends [design.md](design.md); what is not mentioned here
+Status: approved by the user on 2026-12-30. Build plan: [2026-12-30-endpoints.md](../plans/2026-12-30-endpoints.md). Branch: `openai-endpoint`. Extends [2026-12-29-questglot-design.md](2026-12-29-questglot-design.md); what is not mentioned here
 stays as it is. Items marked **(proposed)** were filled in by the agent. Everything else came from the user or was agreed with them.
 
 ## Why
@@ -204,4 +204,4 @@ Address and key come from the environment, from a file outside the repository. T
 3. Key, settings and switching.
 4. First start and settings page.
 5. Test script and guide, then one full run with the user's permission, then the model list and test button.
-6. README and [design.md](design.md).
+6. README and [2026-12-29-questglot-design.md](2026-12-29-questglot-design.md).
