@@ -1,6 +1,7 @@
 # Desktop: capture, shortcuts, URLs
 
 `src/main/platform` holds what differs between systems. `detectDesktop` tells Wayland and KDE apart.
+[Testing on KDE](../kde-testing.md) shows how to try shortcuts without touching the desktop.
 
 ## Capture
 

@@ -1,8 +1,10 @@
 ---
-status: ready
+status: done
 ---
 
 # A redo key changed in KDE is not saved
+
+Done: all actions are compared. Checked with the packaged app by the scenario `key-changed-in-kde` of [the KDE tests](../kde-testing.md). What follows is the note it started from.
 
 When keys change in KDE's own settings, `Controller.shortcutKeysFound` compares them with the saved ones and skips saving when nothing differs. It compares
 capture, previous, next and view, but not redo. So if only the key for "Translate again" changes there, the app shows and uses the new one, but

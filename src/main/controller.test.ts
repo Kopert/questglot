@@ -6,6 +6,7 @@ import { FakeTranslator } from "../../tests/support/fake-translator.ts";
 import { result } from "../../tests/support/samples.ts";
 import { Store } from "../core/store.ts";
 import { readTestPicture } from "../core/test-picture.ts";
+import { ACTIONS } from "../shared/actions.ts";
 import type { KeyState } from "../shared/state.ts";
 import type { ModelList } from "../shared/tested-models.ts";
 import type { AccountStatus, Crop, WindowFrame } from "../shared/types.ts";
@@ -449,6 +450,10 @@ describe("shortcuts and always on top", () => {
     expect(save).not.toHaveBeenCalled();
     await controller.shortcutKeysFound({ ...same, capture: null, next: "Control+9" });
     expect((await store.loadSettings()).shortcuts).toEqual({ capture: null, previous: null, next: "Control+9", view: null, redo: null });
+  });
+  test.each(ACTIONS)("a new key for %s alone is saved as well", async (action) => {
+    await controller.shortcutKeysFound({ ...controller.settings.shortcuts, [action]: "Control+9" });
+    expect((await store.loadSettings()).shortcuts[action]).toBe("Control+9");
   });
   test("unusable shortcuts are not registered", async () => {
     await controller.setShortcut("capture", "Control+Alt+8");

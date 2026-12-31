@@ -33,6 +33,7 @@ Read this page, then only what a change touches:
 | `src/preload` | The bridge between window and app | yes |
 | `src/renderer` | The window, in React | no |
 | `tools/model-test` | The test of models and its pictures | no |
+| `tools/kde-test` | Tries the packaged app in a separate Plasma session | no |
 
 ## Where things are defined once
 

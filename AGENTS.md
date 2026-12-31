@@ -18,7 +18,8 @@ Start with [docs/architecture/README.md](docs/architecture/README.md) (how it wo
    Its description says what changed, which checks ran with what result, and what the user should test. Add the user's results when they come.
 6. The user tests on real desktops where that matters: capture, shortcuts, login and key storage, on KDE Plasma (Wayland) and Windows.
    Give them a file to copy and short, numbered steps.
-7. Merge only when the user says so: `gh pr merge <n> --squash --delete-branch`. The pull request also updates the living documents.
+7. Merge only when the user says so: `TZ=UTC gh pr merge <n> --squash --delete-branch`, then check with
+   `git log -1` that the new commit carries a time in UTC. The pull request also updates the living documents.
 8. Releases are described in [DEVELOPMENT.md](DEVELOPMENT.md). Publishing one always needs the user's word.
 
 ## Rules
@@ -65,7 +66,7 @@ Start with [docs/architecture/README.md](docs/architecture/README.md) (how it wo
 ## Documents
 
 - **Living,** updated in the same pull request as the change: `README.md` (for users), `AGENTS.md`, `DEVELOPMENT.md`,
-  `docs/architecture/`, `docs/roadmap.md`, `docs/model-testing.md`.
+  `docs/architecture/`, `docs/roadmap.md`, `docs/model-testing.md`, `docs/kde-testing.md`.
 - **Backlog:** `docs/backlog/`, one numbered file per item with a status. See [its README](docs/backlog/README.md).
 - **History,** dated and not edited except for links: `docs/specs/`, `docs/plans/`, `docs/notes/`. They say what was decided or found then.
   Where they differ from `docs/architecture/`, the architecture is right.
@@ -82,6 +83,8 @@ New designs and plans are named `YYYY-MM-DD-topic.md` in `docs/specs/` and `docs
 | `npm run check` | Types and lint |
 | `npm test` | Unit tests |
 | `npm run e2e` | Builds, then tests the real window with Playwright. It opens windows on the desktop. |
+| `tools/kde-test/e2e.sh` | The same on an invisible screen, on a computer with Plasma |
+| `tools/kde-test/session.sh <scenario>` | Tries a packaged app in a separate Plasma session: [docs/kde-testing.md](docs/kde-testing.md) |
 | `npm run dist:linux`, `npm run dist:win` | Builds packages into `dist/` |
 | `npm run test-models` | Sends requests to a real endpoint. Only with the user's permission for that run. |
 | `npm run try-claude` | Translates one picture with a real Claude account. Only with the user's permission. |

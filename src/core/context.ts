@@ -19,7 +19,7 @@ export function storyLine({ state, result }: Capture): RecentLine | null {
   if (result.kind === "menu" || result.kind === "title") return null;
   return {
     source: result.blocks.map((block) => block.source).join("\n"),
-    translation: result.blocks.map((block) => (block.speaker ? `${block.speaker}: ${block.translation}` : block.translation)).join("\n"),
+    translation: result.blocks.map(({ speaker, translation }) => (speaker && !translation.startsWith(speaker) ? `${speaker}: ${translation}` : translation)).join("\n"),
   };
 }
 
