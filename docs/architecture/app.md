@@ -44,7 +44,11 @@ Plain files in the data folder, written by `src/core/store.ts`:
 
 - Writes happen one after another. Each goes to a temporary file that is then renamed, so a power cut leaves the old or the new file, never half of one.
 - IDs of captures begin with the time, never go back when the clock does, and sort in the order they were taken.
-- A damaged capture is skipped and counted. Damaged settings or profiles are copied to `<file>.damaged` and start afresh.
+- A damaged capture is skipped and counted. A damaged file of settings or of a profile is copied to `<file>.damaged` first. Settings keep every value
+  that is still valid, and the window says that some were reset. If the chosen account or translator is among the lost ones, the user is asked again,
+  so nothing goes to an account or a service they did not choose. A damaged profile starts afresh as "Recovered profile", with its history.
+- **A failed save stops nothing else.** Every save of settings, a game or the key goes through `Controller.#save`. The change is used, and the window
+  says that it is not on the disk until a later save, or "Try again", works.
 - A deleted game stays deleted, even if an answer for it arrives later.
 - New fields need a default, so that files of older versions keep loading.
 

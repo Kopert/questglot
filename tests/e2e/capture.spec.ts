@@ -1,3 +1,5 @@
+import { readlink } from "node:fs/promises";
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { capture as sample } from "../support/samples.ts";
 import { expect, test, type App } from "./app.ts";
@@ -19,6 +21,26 @@ test("a second launch brings the first window forward and exits", async ({ app }
   await app.electron.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0]?.hide(); });
   expect(await app.secondLaunch()).toBe(0);
   await expect.poll(() => app.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.isVisible()))).toEqual([true]);
+});
+test("a start while the app is quitting starts it again afterwards", async ({ app }) => {
+  test.skip(process.platform !== "linux", "Reads the lock of the running app, which is a file only here");
+  await app.prepare();
+  await app.launch();
+  const running = async (): Promise<number> => Number((await readlink(join(app.data, "SingletonLock")).catch(() => "")).split("-").at(-1));
+  const first = await running();
+  const old = app.electron.process(); // Its window is still loading, which must not get in the way either.
+  await app.electron.evaluate(({ app: main, BrowserWindow }) => {
+    setImmediate(() => { // The answer to this test has to get out first.
+      BrowserWindow.getAllWindows()[0]?.destroy();
+      main.emit("second-instance");
+    });
+  });
+  await expect.poll(() => old.exitCode).toBe(0);
+  await expect.poll(running).toBeGreaterThan(0);
+  const second = await running();
+  expect(second).not.toBe(first);
+  process.kill(second, "SIGKILL");
+  await expect.poll(() => { try { return process.kill(second, 0); } catch { return false; } }).toBe(false);
 });
 test("the chosen view is kept after closing and reopening", async ({ app }) => {
   await app.prepare();

@@ -35,7 +35,7 @@ export interface ControllerOptions {
     set: (action: Action, accelerator: string | null) => void;
   };
   onTopPossible: boolean;
-  setOnTop: (on: boolean) => Promise<"applied" | "unsupported">;
+  setOnTop: (on: boolean) => Promise<"applied" | "unsupported" | "failed">;
   findClaude: (override: string | null) => Promise<string | null>;
   readAccount: (claudePath: string, configDir: string | null) => Promise<AccountStatus>;
   openLogin: (options: { claudePath: string; configDir: string | null }) => Promise<{ opened: boolean; text: string }>;
@@ -84,6 +84,12 @@ export class Controller {
   #usage: Usage | null = null;
   #urlError: string | null = null;
   #onTopPossible: boolean;
+  /** How the window is, while the settings say how the user wants it. */
+  #onTop = false;
+  #onTopFailed = false;
+  /** What has changes that could not be saved. */
+  readonly #unsaved = new Set<"settings" | "game" | "key">();
+  #settingsReset: AppState["settingsReset"] = null;
   #streaming = false;
   #repeats = 0;
   #frame: WindowFrame | null = null;
@@ -133,8 +139,11 @@ export class Controller {
       streaming: this.#streaming,
       repeats: this.#repeats,
       frame: this.#frame,
-      onTop: this.settings.onTop,
+      onTop: this.#onTop,
       onTopPossible: this.#onTopPossible,
+      onTopFailed: this.#onTopFailed,
+      unsaved: this.#unsaved.size > 0,
+      settingsReset: this.#settingsReset,
       shortcuts: this.#shortcutStates(),
       model: this.settings.model,
       claudePath: this.settings.claudePath,
@@ -156,6 +165,7 @@ export class Controller {
   /** Reads settings, profiles and history. Claude Code is not touched. */
   async load(): Promise<void> {
     this.#settings = await this.#o.store.loadSettings();
+    this.#settingsReset = this.#o.store.settingsReset;
     this.#profiles = await this.#o.store.listProfiles();
     const active = this.#profiles.find((profile) => profile.id === this.settings.activeProfile) ?? this.#profiles[0];
     if (active) await this.#show(active);
@@ -281,7 +291,7 @@ export class Controller {
     this.#opening += 1;
     const opening = this.#opening;
     const profile = newProfile(randomUUID(), name);
-    await this.#o.store.saveProfile(profile);
+    await this.#save("game", this.#o.store.saveProfile(profile));
     this.#profiles.push(profile);
     if (opening === this.#opening) await this.#show(profile);
   }
@@ -298,7 +308,7 @@ export class Controller {
   }
 
   async changeProfile(change: (profile: Profile) => Profile): Promise<void> {
-    await this.#queue.changeProfile(change);
+    await this.#save("game", this.#queue.changeProfile(change));
     const { profile } = this.#queue;
     if (profile) this.#profiles = this.#profiles.map((p) => (p.id === profile.id ? profile : p));
     this.#changed();
@@ -331,6 +341,38 @@ export class Controller {
     if (opened && this.settings.activeProfile !== profile.id) await this.changeSettings({ activeProfile: profile.id });
   }
 
+  // Saving
+
+  /** A full disk stops nothing else: the change is used, and the window says that it is not saved. */
+  async #save(what: "settings" | "game" | "key", saving: Promise<void>): Promise<void> {
+    try {
+      await saving;
+      this.#unsaved.delete(what);
+    } catch (error) {
+      console.error(`The ${what} could not be saved:`, error);
+      this.#unsaved.add(what);
+    }
+    this.#changed();
+  }
+
+  async saveAgain(): Promise<void> {
+    if (this.#unsaved.has("game")) {
+      if (this.#queue.profile) await this.changeProfile((profile) => profile);
+      else this.#unsaved.delete("game"); // It was deleted meanwhile.
+    }
+    if (this.#unsaved.has("settings")) await this.changeSettings({});
+    if (this.#unsaved.has("key")) await this.#reconnect(this.#saveKey());
+  }
+
+  #saveKey(): Promise<void> {
+    return this.#save("key", this.#o.keyFile.save(this.#key, originOf(this.settings.endpoint.address)));
+  }
+
+  settingsResetSeen(): void {
+    this.#settingsReset = null;
+    this.#changed();
+  }
+
   // Settings and account
 
   async changeSettings(change: Partial<Settings>): Promise<void> {
@@ -338,7 +380,7 @@ export class Controller {
     const after = { ...before, ...change };
     this.#settings = after;
     this.#changed();
-    await this.#o.store.saveSettings(after);
+    await this.#save("settings", this.#o.store.saveSettings(after));
     // Not compared with the current settings: another change made during the save starts its own check.
     if (after.translator === "claude" && (after.model !== before.model || after.claudePath !== before.claudePath)) {
       await this.#disconnect();
@@ -383,9 +425,18 @@ export class Controller {
   }
 
   async setOnTop(on: boolean): Promise<void> {
-    const applied = await this.#o.setOnTop(on) === "applied";
-    if (!applied) this.#onTopPossible = false;
-    await this.changeSettings({ onTop: on && applied });
+    const outcome = await this.#o.setOnTop(on);
+    this.#onTopFailed = outcome === "failed";
+    if (outcome === "unsupported") this.#onTopPossible = false;
+    if (outcome !== "failed") this.#onTop = on && outcome === "applied";
+    // What the user wants is kept after a failure, so the next start tries it again.
+    await this.changeSettings({ onTop: on && outcome !== "unsupported" });
+  }
+
+  /** The user gives up on a change that failed. */
+  async leaveOnTop(): Promise<void> {
+    this.#onTopFailed = false;
+    await this.changeSettings({ onTop: this.#onTop });
   }
 
   /** The window is on screen, so what was set for it last time can be applied. */
@@ -432,14 +483,14 @@ export class Controller {
     const isOther = originOf(before.address) !== origin;
     if (before.address !== null && isOther) this.#key = null;
     const saved = this.changeSettings({ endpoint });
-    await this.#reconnect(isOther ? Promise.all([saved, this.#o.keyFile.save(this.#key, origin)]) : saved);
+    await this.#reconnect(isOther ? Promise.all([saved, this.#saveKey()]) : saved);
   }
 
   async setEndpointKey(text: string | null): Promise<void> {
     const key = text?.trim() ?? null;
     if (key !== null && !isKey(key)) return;
     this.#key = key;
-    await this.#reconnect(this.#o.keyFile.save(key, originOf(this.settings.endpoint.address)));
+    await this.#reconnect(this.#saveKey());
   }
 
   async models(): Promise<ModelList> {

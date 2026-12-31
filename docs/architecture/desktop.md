@@ -48,6 +48,14 @@ check of the Host header keep websites from triggering captures. An action that 
 Electron's setting on Windows and X11. On KDE Wayland it does nothing although it says otherwise, so a small KWin script is used that changes only
 this window. On other Wayland desktops the checkbox is disabled with an explanation.
 
+The settings hold what the user wants, `state.onTop` how the window is. When KDE does not do it, the window says so and offers to try again, and the next
+start tries it too.
+
+## Starting twice
+
+Only one copy runs per data folder; a second start brings the first window forward. If the first one is already quitting, it starts the app again when
+everything is saved. This is `startAgain` in `src/main/main.ts` and not `app.relaunch`, which does nothing in an AppImage.
+
 ## Login
 
 "Log in" opens a terminal with `claude auth login` for the chosen folder (`terminal.ts`). Without a known terminal program, the app shows

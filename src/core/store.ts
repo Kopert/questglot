@@ -129,25 +129,55 @@ async function read<T>(file: string, schema: z.ZodType<T>): Promise<T | "missing
   }
 }
 
+/** Takes over every setting that is still valid. The rest starts afresh. */
+function repairSettings(text: string): { settings: Settings; reset: "some" | "all" } {
+  let found: Record<string, unknown> = {};
+  try {
+    found = z.record(z.string(), z.unknown()).parse(JSON.parse(text));
+  } catch { /* nothing can be used */ }
+  let settings = freshSettings();
+  const kept = new Set<string>();
+  for (const name of Object.keys(settingsSchema.shape)) {
+    const { success, data } = settingsSchema.safeParse({ ...settings, [name]: found[name] });
+    if (!success) continue;
+    settings = data;
+    if (name in found) kept.add(name);
+  }
+  // Without these it is not certain who the user wanted to translate, so the user is asked again.
+  const isChoiceLost = !kept.has("confirmedAccount") || ("translator" in found && !kept.has("translator"));
+  if (isChoiceLost) settings = { ...settings, configDir: { mode: "unset" }, confirmedAccount: null };
+  return { settings, reset: kept.size > 0 ? "some" : "all" };
+}
+
 /** Keeps settings, profiles and captures as plain files under one folder. */
 export class Store {
   readonly #root: string;
   /** A translation that ends after its profile was deleted must not bring the folder back. */
   readonly #deleted = new Set<string>();
   #lastWrite: Promise<unknown> = Promise.resolve();
+  #settingsReset: "some" | "all" | null = null;
 
   constructor(root: string) {
     this.#root = root;
   }
 
+  /** How much of the settings was damaged when they were loaded, and started afresh. */
+  get settingsReset(): "some" | "all" | null {
+    return this.#settingsReset;
+  }
+
   async loadSettings(): Promise<Settings> {
     const file = join(this.#root, "settings.json");
     const settings = await read(file, settingsSchema);
+    this.#settingsReset = null;
     if (settings !== "missing" && settings !== "damaged") return settings;
-    if (settings === "damaged") await copyFile(file, `${file}.damaged`);
-    const fresh = freshSettings();
-    await this.saveSettings(fresh);
-    return fresh;
+    let next = freshSettings();
+    if (settings === "damaged") {
+      await copyFile(file, `${file}.damaged`);
+      ({ settings: next, reset: this.#settingsReset } = repairSettings(await readFile(file, "utf8")));
+    }
+    await this.saveSettings(next);
+    return next;
   }
 
   async saveSettings(settings: Settings): Promise<void> {

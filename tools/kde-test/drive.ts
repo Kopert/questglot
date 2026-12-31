@@ -1,6 +1,6 @@
 // Drives the packaged app in the session of session.sh, through its debugging port. Steps are described in docs/kde-testing.md.
 import { execFileSync } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -81,6 +81,15 @@ async function steps(label: string, list: readonly string[]): Promise<void> {
     switch (name) {
       case "accept": case "decline": input(`click ${BUTTONS[name]}`); await wait(1200); break;
       case "press": input(`key ${one}`); await wait(200); break;
+      case "on-top": void evaluate(`questglot.command(${JSON.stringify({ type: "set-on-top", on: one === "on" })})`); await wait(1200); break;
+      case "state": { // Checks one plain value of the state.
+        const state = z.record(z.string(), z.unknown()).parse(await evaluate("questglot.state()"));
+        expect(one, String(state[one]), two);
+        break;
+      }
+      case "click-button": await evaluate(`[...document.querySelectorAll("button")].find((button) => button.textContent === ${JSON.stringify(one)})?.click()`); await wait(1200); break;
+      case "stream": await evaluate("questglot.streaming(true)"); break;
+      case "kwin": if (one === "back") await rm(join(root, "no-kwin"), { force: true }); break;
       case "wait": await wait(Number(one)); break;
       case "picture": execFileSync("spectacle", ["-b", "-n", "-f", "-o", join(environment.KT_OUT, `${label}-${one}.png`)]); break;
       // Not awaited: the first one waits for the answer to KDE's question.
