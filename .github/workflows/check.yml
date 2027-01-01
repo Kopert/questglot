@@ -25,4 +25,5 @@ jobs:
       - run: npm test
       # Ubuntu blocks the sandbox of programs it does not know, and Electron does not start without its sandbox.
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - run: xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" npm run e2e
+      # Without -noreset the screen restarts whenever no program is open, and turns away one that starts at that moment.
+      - run: xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24 -noreset" npm run e2e
