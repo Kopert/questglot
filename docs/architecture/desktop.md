@@ -51,6 +51,9 @@ this window. On other Wayland desktops the checkbox is disabled with an explanat
 The settings hold what the user wants, `state.onTop` how the window is. When KDE does not do it, the window says so and offers to try again, and the next
 start tries it too.
 
+On Wayland, a window that KDE opens for the app, such as the one for choosing what to capture, does not know that it belongs to the app and would open
+behind it. Whatever can open one goes through `Controller.behindDialog`, which takes the app from the top until it is closed.
+
 ## Starting twice
 
 Only one copy runs per data folder; a second start brings the first window forward. If the first one is already quitting, it starts the app again when

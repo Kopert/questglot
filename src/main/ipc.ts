@@ -19,8 +19,8 @@ const INSTALL_PAGE = "https://claude.com/claude-code";
 
 async function chooseFolder(window: BrowserWindow, controller: Controller, choice: "own" | "default" | "other"): Promise<void> {
   if (choice !== "other") { await controller.chooseFolder({ mode: choice }); return; }
-  const { canceled, filePaths } = await dialog.showOpenDialog(window, {
-    title: "Folder for the Claude login", properties: ["openDirectory", "createDirectory", "showHiddenFiles"] });
+  const { canceled, filePaths } = await controller.behindDialog(() => dialog.showOpenDialog(window, {
+    title: "Folder for the Claude login", properties: ["openDirectory", "createDirectory", "showHiddenFiles"] }));
   const [path] = filePaths;
   if (!canceled && path) await controller.chooseFolder({ mode: "folder", path });
 }

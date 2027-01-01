@@ -92,7 +92,7 @@ async function start(): Promise<void> {
   });
 
   session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) => { answer(permission === "display-capture" || permission === "clipboard-sanitized-write"); });
-  const capture = new WindowCapture(window, session.defaultSession, { ownList: !desktop.wayland, test: isTest });
+  const capture = new WindowCapture(window, session.defaultSession, { ownList: !desktop.wayland, test: isTest, behindDialog: (show) => controller.behindDialog(show) });
   const store = new Store(data);
   const workDir = join(data, "empty");
   mkdirSync(workDir, { recursive: true });
@@ -101,6 +101,7 @@ async function start(): Promise<void> {
   const kdeShortcuts = desktop.kde && desktop.wayland ? new KdeShortcuts({
     connect: () => Bus.connect(process.env), pressed, onChange,
     onKeys: (keys) => { void controller.shortcutKeysFound(keys); },
+    behindDialog: (show) => controller.behindDialog(show),
     wasAsked: () => controller.settings.shortcutsAsked,
     onAsked: () => { if (!controller.settings.shortcutsAsked) void controller.changeSettings({ shortcutsAsked: true }); },
   }) : null;

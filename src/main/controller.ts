@@ -87,6 +87,12 @@ export class Controller {
   /** How the window is, while the settings say how the user wants it. */
   #onTop = false;
   #onTopFailed = false;
+  /** How many windows of the system are open for the app. */
+  #dialogs = 0;
+  /** How the window really is, while `#onTop` is how it is when no such window is open. */
+  #isRaised = false;
+  #makingWay: Promise<void> | null = null;
+  #arranging: Promise<unknown> = Promise.resolve();
   /** What has changes that could not be saved. */
   readonly #unsaved = new Set<"settings" | "game" | "key">();
   #settingsReset: AppState["settingsReset"] = null;
@@ -450,12 +456,57 @@ export class Controller {
   }
 
   async setOnTop(on: boolean): Promise<void> {
-    const outcome = await this.#o.setOnTop(on);
+    if (this.#dialogs > 0) { // Applied once they are closed.
+      this.#onTop = on;
+      this.#onTopFailed = false;
+      await this.changeSettings({ onTop: on });
+      return;
+    }
+    const outcome = await this.#arrange(on);
     this.#onTopFailed = outcome === "failed";
     if (outcome === "unsupported") this.#onTopPossible = false;
     if (outcome !== "failed") this.#onTop = on && outcome === "applied";
     // What the user wants is kept after a failure, so the next start tries it again.
     await this.changeSettings({ onTop: on && outcome !== "unsupported" });
+  }
+
+  /** One after another, so the last one counts. */
+  #arrange(on: boolean): Promise<"applied" | "unsupported" | "failed"> {
+    const next = this.#arranging.then(async () => {
+      const outcome = await this.#o.setOnTop(on);
+      if (outcome === "applied") this.#isRaised = on;
+      return outcome;
+    });
+    this.#arranging = next.catch(() => undefined);
+    return next;
+  }
+
+  async #makeWay(): Promise<void> {
+    await this.#arranging;
+    if (this.#isRaised) await this.#arrange(false);
+  }
+
+  /**
+   * Runs something that can open a window of the system. On Wayland such a window does not know that it belongs to the app, and
+   * would open behind it while the app is on top.
+   */
+  async behindDialog<T>(show: () => Promise<T>): Promise<T> {
+    if (!this.#o.system.wayland) return show();
+    this.#dialogs += 1;
+    try {
+      // Several at once wait for the same step.
+      this.#makingWay ??= this.#makeWay().finally(() => { this.#makingWay = null; });
+      await this.#makingWay;
+      return await show();
+    } finally {
+      this.#dialogs -= 1;
+      if (this.#dialogs === 0 && this.#onTop) {
+        const outcome = await this.#arrange(true);
+        this.#onTop = outcome === "applied";
+        this.#onTopFailed = outcome === "failed";
+        this.#changed();
+      }
+    }
   }
 
   /** The user gives up on a change that failed. */
