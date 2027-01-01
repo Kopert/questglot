@@ -89,7 +89,9 @@ export class Controller {
   #onTopFailed = false;
   /** How many windows of the system are open for the app. */
   #dialogs = 0;
-  #madeWay = false;
+  /** How the window really is, while `#onTop` is how it is when no such window is open. */
+  #isRaised = false;
+  #makingWay: Promise<void> | null = null;
   #arranging: Promise<unknown> = Promise.resolve();
   /** What has changes that could not be saved. */
   readonly #unsaved = new Set<"settings" | "game" | "key">();
@@ -470,9 +472,18 @@ export class Controller {
 
   /** One after another, so the last one counts. */
   #arrange(on: boolean): Promise<"applied" | "unsupported" | "failed"> {
-    const next = this.#arranging.then(() => this.#o.setOnTop(on));
+    const next = this.#arranging.then(async () => {
+      const outcome = await this.#o.setOnTop(on);
+      if (outcome === "applied") this.#isRaised = on;
+      return outcome;
+    });
     this.#arranging = next.catch(() => undefined);
     return next;
+  }
+
+  async #makeWay(): Promise<void> {
+    await this.#arranging;
+    if (this.#isRaised) await this.#arrange(false);
   }
 
   /**
@@ -483,15 +494,12 @@ export class Controller {
     if (!this.#o.system.wayland) return show();
     this.#dialogs += 1;
     try {
-      await this.#arranging;
-      if (this.#onTop && !this.#madeWay) {
-        this.#madeWay = true;
-        await this.#arrange(false);
-      } else await this.#arranging;
+      // Several at once wait for the same step.
+      this.#makingWay ??= this.#makeWay().finally(() => { this.#makingWay = null; });
+      await this.#makingWay;
       return await show();
     } finally {
       this.#dialogs -= 1;
-      if (this.#dialogs === 0) this.#madeWay = false;
       if (this.#dialogs === 0 && this.#onTop) {
         const outcome = await this.#arrange(true);
         this.#onTop = outcome === "applied";
