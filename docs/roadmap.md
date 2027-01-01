@@ -4,7 +4,7 @@ What is released and what may come next. Update it in the same pull request as t
 
 ## Released
 
-- **0.2.1** (being tested): fixes only. Failed saves and deletions and damaged settings are shown instead of hidden, starting while quitting works,
+- **0.2.1** (2027-01-01): fixes only. Failed saves and deletions and damaged settings are shown instead of hidden, starting while quitting works,
   KDE's own windows open in front, and smaller bugs. From the backlog: [0002](backlog/0002-redo-key-from-kde.md), [0010](backlog/0010-speaker-twice.md), [0013](backlog/0013-slow-first-window-test.md), [0014](backlog/0014-second-draft-after-publishing.md), [0016](backlog/0016-kde-test-tools.md), [0003](backlog/0003-full-disk-pause.md), [0006](backlog/0006-damaged-settings.md), [0007](backlog/0007-save-errors.md), [0008](backlog/0008-on-top-failure.md), [0011](backlog/0011-start-while-quitting.md), [0004](backlog/0004-first-start-question.md), [0005](backlog/0005-half-written-answer.md), [0012](backlog/0012-portable-empty-folder.md), [0017](backlog/0017-failed-deletions.md),
   [0018](backlog/0018-dialogs-behind-on-top.md).
 - **0.2.0** (2026-12-30): other models through [OpenAI-compatible endpoints](specs/2026-12-30-endpoints-design.md), with a list of tested models; redoing a
