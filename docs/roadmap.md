@@ -12,6 +12,10 @@ What is released and what may come next. Update it in the same pull request as t
 - **0.1.0** (2026-12-30): [the first version](specs/2026-12-29-questglot-design.md): capture, translation with Claude Code, both views, known facts, shortcuts,
   URLs, packages for Linux and Windows.
 
+## Done since the last release
+
+- [0019 A test fails when the computer is slow](backlog/0019-timeout-test-on-a-slow-computer.md)
+
 ## Next
 
 The user named [better cost estimates](backlog/0001-cost-estimates.md) as wanted later. No known bugs are left.

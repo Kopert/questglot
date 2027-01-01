@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { fakeClaude as fake } from "../../tests/support/fake-claude.ts";
 import { profile } from "../../tests/support/samples.ts";
@@ -17,7 +17,7 @@ const logged = z.object({ pid: z.number(), content: z.unknown().optional(), env:
 let folder: string;
 let running: ClaudeTranslator[];
 beforeEach(async () => { folder = await mkdtemp(join(tmpdir(), "José Silva ")); running = []; });
-afterEach(async () => { await Promise.all(running.map((t) => t.stop())); await rm(folder, { recursive: true }); });
+afterEach(async () => { vi.useRealTimers(); await Promise.all(running.map((t) => t.stop())); await rm(folder, { recursive: true }); });
 
 function start(mode: string, options: { timeoutMs?: number; claudePath?: string; log?: (text: string) => void } = {}) {
   const env = { ...process.env, FAKE_CLAUDE: mode, FAKE_CLAUDE_LOG: join(folder, "log"), ANTHROPIC_API_KEY: "x" };
@@ -28,6 +28,8 @@ function start(mode: string, options: { timeoutMs?: number; claudePath?: string;
   return { translator, seen };
 }
 const log = async () => (await readFile(join(folder, "log"), "utf8")).trim().split("\n").map((line) => logged.parse(JSON.parse(line)));
+/** Waits until the stand-in has noted so many things: its start, and each message. Starting can take a while on a busy computer. */
+const noted = (count: number) => expect.poll(async () => (await log().catch(() => [])).length, { timeout: 10_000 }).toBe(count);
 const isRunning = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 test("two translations use one process and clear it before each", async () => {
@@ -59,13 +61,19 @@ test("a refused request is logged as it came", async () => {
   expect(lines.join("\n")).toContain('"status":"rejected"');
 });
 test("a request that hangs times out, and the next one gets a new process", async () => {
-  const hanging = start("hang", { timeoutMs: 200 }).translator;
-  expect(await hanging.translate(request)).toEqual({ ok: false, failure: { kind: "timeout" } });
-  expect(await hanging.translate(request)).toEqual({ ok: false, failure: { kind: "timeout" } });
+  const hanging = start("hang", { timeoutMs: 60_000 }).translator;
+  for (const count of [3, 6]) {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const answer = hanging.translate(request);
+    await noted(count); // The time passes only once the request has arrived, however long the start took.
+    vi.advanceTimersByTime(60_000);
+    vi.useRealTimers();
+    expect(await answer).toEqual({ ok: false, failure: { kind: "timeout" } });
+  }
   const pids = [...new Set((await log()).map((l) => l.pid))];
   expect(pids).toHaveLength(2);
   expect(pids.map(isRunning)).toEqual([false, false]);
-});
+}, 25_000);
 test("a crash is reported with its message, and the next request starts again", async () => {
   const { translator } = start("crash");
   for (let i = 0; i < 2; i += 1) {
@@ -95,13 +103,13 @@ test("usage can be asked for", async () => {
 test("stopping leaves no process and answers what was pending", async () => {
   const { translator } = start("hang");
   const pending = translator.translate(request);
-  await expect.poll(async () => (await log().catch(() => [])).length).toBe(3);
+  await noted(3);
   await translator.stop();
   expect(await pending).toMatchObject({ ok: false, failure: { kind: "process" } });
   expect(await translator.translate(request)).toMatchObject({ ok: false, failure: { kind: "process" } });
   const pids = new Set((await log()).map((l) => l.pid));
   expect([...pids].map(isRunning)).toEqual([false]);
-});
+}, 15_000);
 
 test("a program that the system refuses to start is a failure like any other", async () => {
   await writeFile(join(folder, "file"), "");
