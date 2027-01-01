@@ -24,6 +24,7 @@ It needs a computer with Plasma 6 on Wayland, PipeWire with WirePlumber, Spectac
 | `update-decline` | the keys from before keep working when the user declines, and KDE does not ask again. Needs the same `OLD`. |
 | `key-changed-in-kde` | a key changed in KDE's settings is used and saved |
 | `on-top` | "On top" is remembered, also when KDE does not answer at one start |
+| `on-top-dialogs` | with "On top", KDE's own windows open in front, and other windows are behind the app afterwards. Only the pictures show this. |
 | `start-while-quitting` | the app comes back when it is started while it still quits |
 
 ## Writing a scenario
@@ -42,6 +43,8 @@ With `new-without-kwin` in place of `new`, KDE does not answer calls for "On top
 | `on-top~on`, `on-top~off` | Switches "On top" in the app |
 | `state~<name>~<value>` | Checks a plain value of the app's state, such as `state~onTop~true` |
 | `click-button~<text>` | Clicks a button in the app's window |
+| `folder` | Opens the window for choosing the folder of the login |
+| `other-window` | Opens a window of another program, Konsole |
 | `stream` | Makes the app believe that a game window is chosen |
 | `picture~<name>` | Takes a picture of the screen |
 | `wait~<ms>` | Waits |

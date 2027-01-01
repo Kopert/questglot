@@ -25,6 +25,7 @@ What is released and what may come next. Update it in the same pull request as t
 - [0005 A half-written answer stops the model test](backlog/0005-half-written-answer.md)
 - [0012 Portable mode leaves an empty folder](backlog/0012-portable-empty-folder.md)
 - [0017 A failed deletion is not shown](backlog/0017-failed-deletions.md)
+- [0018 KDE's windows open behind Questglot](backlog/0018-dialogs-behind-on-top.md)
 
 ## Next
 

@@ -84,12 +84,18 @@ const start = async (keys: Record<Action, string | null>): Promise<void> => {
   shortcuts = new KdeShortcuts({
     connect: () => Promise.resolve(kde), pressed: (action) => { pressed.push(action); }, onChange: () => undefined,
     onKeys: (keysNow) => { found.push(keysNow); }, wasAsked: () => asked, onAsked: () => { asked = true; }, retryMs: 5,
+    behindDialog: async (show) => { kde.calls.push("dialog begins"); const answer = await show(); kde.calls.push("dialog ends"); return answer; },
   });
   shortcuts.load(keys);
   await shortcuts.settled();
 };
 beforeEach(() => { kde = new FakeKde(); pressed = []; found = []; asked = false; });
 
+test("the app makes way for KDE's question", async () => {
+  await start({ capture: "Control+7", previous: null, next: null, view: null, redo: null });
+  const { calls } = kde;
+  expect(calls.slice(calls.indexOf("dialog begins"), calls.indexOf("dialog ends") + 1)).toEqual(["dialog begins", "BindShortcuts", "dialog ends"]);
+});
 test("the first start registers all five by name, with the keys used before, and asks once", async () => {
   await start({ ...NONE, capture: "Control+7" });
   expect(kde.windows).toBe(1);
@@ -185,7 +191,7 @@ test("when KDE's service restarts, the shortcuts are bound again", async () => {
 });
 test("without a connection the keys are shown as not allowed", async () => {
   vi.spyOn(console, "error").mockImplementation(() => undefined);
-  shortcuts = new KdeShortcuts({ connect: () => Promise.reject(new Error("no bus")), pressed: () => undefined, onChange: () => undefined, onKeys: () => undefined, wasAsked: () => true, onAsked: () => undefined });
+  shortcuts = new KdeShortcuts({ connect: () => Promise.reject(new Error("no bus")), pressed: () => undefined, onChange: () => undefined, onKeys: () => undefined, wasAsked: () => true, onAsked: () => undefined, behindDialog: (show) => show() });
   shortcuts.load({ ...NONE, view: "Control+7" });
   await shortcuts.settled();
   expect(shortcuts.states.view.state).toBe("denied");

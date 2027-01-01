@@ -534,6 +534,78 @@ describe("shortcuts and always on top", () => {
     expect(controller.state).toMatchObject({ onTop: true, onTopFailed: true });
     expect((await store.loadSettings()).onTop).toBe(false);
   });
+  describe("while the system shows a window of its own", () => {
+    const calls = () => setOnTop.mock.calls.map(([on]) => on);
+    const dialog = () => {
+      const { promise, resolve } = Promise.withResolvers<string>();
+      return { close: () => { resolve("picked"); }, shown: vi.fn(() => promise) };
+    };
+    test("the app is not on top, and is again afterwards", async () => {
+      await controller.setOnTop(true);
+      setOnTop.mockClear();
+      const { close, shown } = dialog();
+      const answer = controller.behindDialog(shown);
+      await expect.poll(() => shown.mock.calls.length).toBe(1);
+      expect(calls()).toEqual([false]);
+      expect(controller.state.onTop).toBe(true);
+      expect((await store.loadSettings()).onTop).toBe(true);
+      close();
+      expect(await answer).toBe("picked");
+      expect(calls()).toEqual([false, true]);
+    });
+    test("it comes back on top also after an error, and only after the last of several", async () => {
+      await controller.setOnTop(true);
+      setOnTop.mockClear();
+      const { close, shown } = dialog();
+      const first = controller.behindDialog(shown);
+      await expect(controller.behindDialog(() => Promise.reject(new Error("closed")))).rejects.toThrow("closed");
+      expect(calls()).toEqual([false]);
+      close();
+      await first;
+      expect(calls()).toEqual([false, true]);
+    });
+    test("nothing happens without always on top, or where such windows are in front anyway", async () => {
+      expect(await controller.behindDialog(() => Promise.resolve(1))).toBe(1);
+      expect(setOnTop).not.toHaveBeenCalled();
+      const other = make({ system: { platform: "win32", wayland: false, kde: false } });
+      await other.start();
+      await other.setOnTop(true);
+      setOnTop.mockClear();
+      await other.behindDialog(() => Promise.resolve(1));
+      expect(setOnTop).not.toHaveBeenCalled();
+      await other.stop();
+    });
+    test("a change made meanwhile counts afterwards", async () => {
+      const first = dialog();
+      const answer = controller.behindDialog(first.shown);
+      await expect.poll(() => first.shown.mock.calls.length).toBe(1);
+      await controller.setOnTop(true);
+      expect(setOnTop).not.toHaveBeenCalled();
+      first.close();
+      await answer;
+      expect(calls()).toEqual([true]);
+      const second = dialog();
+      const next = controller.behindDialog(second.shown);
+      await controller.setOnTop(false);
+      second.close();
+      await next;
+      expect(calls()).toEqual([true, false]);
+      expect(controller.state.onTop).toBe(false);
+    });
+    test("the app makes way also when it was put on top just before", async () => {
+      const raised = controller.setOnTop(true);
+      await controller.behindDialog(() => { expect(calls()).toEqual([true, false]); return Promise.resolve(1); });
+      await raised;
+      expect(calls()).toEqual([true, false, true]);
+    });
+    test("it says so when the app does not get back on top", async () => {
+      await controller.setOnTop(true);
+      setOnTop.mockResolvedValueOnce("applied").mockResolvedValueOnce("failed");
+      await controller.behindDialog(() => Promise.resolve(1));
+      expect(controller.state).toMatchObject({ onTop: false, onTopFailed: true });
+      expect((await store.loadSettings()).onTop).toBe(true);
+    });
+  });
   test("always on top is applied again when the window is ready", async () => {
     await controller.windowReady();
     expect(setOnTop).not.toHaveBeenCalled();
