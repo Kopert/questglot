@@ -21,6 +21,8 @@ export interface KdeShortcutOptions {
   /** Whether KDE's window was shown before, so that it does not come back at every start for someone who does not want shortcuts. */
   wasAsked: () => boolean;
   onAsked: () => void;
+  /** Runs something that can open a window of KDE, which must not end up behind the app. */
+  behindDialog: <T>(show: () => Promise<T>) => Promise<T>;
   retryMs?: number;
 }
 
@@ -162,7 +164,7 @@ export class KdeShortcuts {
       return [action, [["description", { type: "s", value: NAMES[action] }], ...(trigger === null ? [] : [["preferred_trigger", { type: "s", value: trigger }] satisfies [string, Variant]])]];
     });
     this.#o.onAsked();
-    const [code, bound] = await this.#request(bus, "BindShortcuts", "oa(sa{sv})sa{sv}", (token) => [session, wanted, "", [token]]);
+    const [code, bound] = await this.#o.behindDialog(() => this.#request(bus, "BindShortcuts", "oa(sa{sv})sa{sv}", (token) => [session, wanted, "", [token]]));
     if (code !== 0) {
       this.#deny();
       return;

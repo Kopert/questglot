@@ -10,15 +10,17 @@ export class WindowCapture {
   /** Wayland shows its own picker. Elsewhere the app has to offer a list. */
   readonly #ownList: boolean;
   readonly #test: boolean;
+  readonly #behindDialog: <T>(show: () => Promise<T>) => Promise<T>;
   readonly #waiting = new Map<number, (frame: GrabbedFrame | null) => void>();
   #sources: DesktopCapturerSource[] = [];
   #chosen: DesktopCapturerSource | null = null;
   #requests = 0;
 
-  constructor(window: BrowserWindow, session: Session, options: { ownList: boolean; test: boolean }) {
+  constructor(window: BrowserWindow, session: Session, options: { ownList: boolean; test: boolean; behindDialog: <T>(show: () => Promise<T>) => Promise<T> }) {
     this.#window = window;
     this.#ownList = options.ownList;
     this.#test = options.test;
+    this.#behindDialog = options.behindDialog;
     session.setDisplayMediaRequestHandler((request, callback) => {
       if (this.#test && request.frame) { callback({ video: request.frame }); return; }
       this.#source().then((video) => { callback(video ? { video } : {}); }, () => { callback({}); });
@@ -28,7 +30,7 @@ export class WindowCapture {
   async #source(): Promise<DesktopCapturerSource | null> {
     if (this.#ownList) return this.#chosen;
     // On Wayland this opens the system's picker, and the answer is what the user picked there.
-    const [picked] = await desktopCapturer.getSources({ types: ["window", "screen"], thumbnailSize: { width: 0, height: 0 } });
+    const [picked] = await this.#behindDialog(() => desktopCapturer.getSources({ types: ["window", "screen"], thumbnailSize: { width: 0, height: 0 } }));
     return picked ?? null;
   }
 

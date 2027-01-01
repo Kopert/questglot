@@ -1,5 +1,5 @@
 // Drives the packaged app in the session of session.sh, through its debugging port. Steps are described in docs/kde-testing.md.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,7 +62,7 @@ async function connect(): Promise<(code: string) => Promise<unknown>> {
   return (code) => new Promise((resolve) => {
     requests += 1;
     waiting.set(requests, resolve);
-    socket.send(JSON.stringify({ id: requests, method: "Runtime.evaluate", params: { expression: code, awaitPromise: true, returnByValue: true } }));
+    socket.send(JSON.stringify({ id: requests, method: "Runtime.evaluate", params: { expression: code, awaitPromise: true, returnByValue: true, userGesture: true } }));
   });
 }
 
@@ -90,6 +90,8 @@ async function steps(label: string, list: readonly string[]): Promise<void> {
       case "click-button": await evaluate(`[...document.querySelectorAll("button")].find((button) => button.textContent === ${JSON.stringify(one)})?.click()`); await wait(1200); break;
       case "stream": await evaluate("questglot.streaming(true)"); break;
       case "kwin": if (one === "back") await rm(join(root, "no-kwin"), { force: true }); break;
+      case "other-window": spawn("konsole", ["-e", "sleep", "60"], { stdio: "ignore", detached: true }).unref(); await wait(1500); break;
+      case "folder": void evaluate('questglot.command({ type: "choose-folder", choice: "other" })'); await wait(1500); break;
       case "wait": await wait(Number(one)); break;
       case "picture": execFileSync("spectacle", ["-b", "-n", "-f", "-o", join(environment.KT_OUT, `${label}-${one}.png`)]); break;
       // Not awaited: the first one waits for the answer to KDE's question.
