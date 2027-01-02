@@ -15,6 +15,7 @@ What is released and what may come next. Update it in the same pull request as t
 ## Done since the last release
 
 - [0019 A test fails when the computer is slow](backlog/0019-timeout-test-on-a-slow-computer.md)
+- [0020 KDE's menu entry starts the app where it used to be](backlog/0020-menu-entry-after-moving.md)
 
 ## Next
 

@@ -31,4 +31,5 @@ update itself.
 
 - `assets/installer.nsh` keeps `Questglot data` when an update or the uninstaller removes the program folder. `scripts/test-installer.ps1` checks it.
 - One picture of the model test is packed with the app, for "Test this model".
-- On KDE the packaged app writes its desktop entry and icon to the user's data folder, in portable mode too.
+- On KDE the packaged app writes its desktop entry and icon to the user's data folder, in portable mode too. A changed entry replaces the old
+  file, because KDE does not notice one that is rewritten in place.

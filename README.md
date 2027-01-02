@@ -79,8 +79,23 @@ view, pressing one only makes it light up, so you can test it.
   without keys. You can change the keys in Questglot or in KDE's System Settings.
   Keys with Shift are shown as the character they type, such as `Ctrl+*`.
 - **Other Wayland desktops** may not support shortcuts for apps. Use URLs there.
-- On KDE the app adds itself to the application menu, because KDE accepts shortcuts only from apps listed there. To remove
-  it, delete `io.github.kopert.questglot.desktop` from `~/.local/share/applications`.
+- On KDE the app adds itself to the application menu, because KDE accepts shortcuts only from apps listed there.
+  See [Moving, updating and removing the AppImage](#moving-updating-and-removing-the-appimage).
+
+## Moving, updating and removing the AppImage
+
+On KDE Plasma, Questglot adds itself to the application menu at every start, with its icon. There is no need to create an entry.
+
+- **Moving or renaming it:** start the AppImage once from its new place, and the menu entry points there. Version 0.2.1 and older also need
+  the command `kbuildsycoca6` afterwards, or KDE keeps looking in the old place.
+- **Updating:** close Questglot and replace the file. Make the new one executable. With the same name in the same folder, the menu entry
+  keeps working. With another name, start it once as above.
+- **Removing it:** delete the AppImage, and then what it leaves behind:
+  - the menu entry and its icon:
+    `~/.local/share/applications/io.github.kopert.questglot.desktop` and
+    `~/.local/share/icons/hicolor/512x512/apps/io.github.kopert.questglot.png`
+  - its shortcuts, if KDE's System Settings still list Questglot under Shortcuts
+  - `~/.config/Questglot`, with your games, captures and settings. Keep it if you may come back.
 
 ## Stream Deck and other tools
 
