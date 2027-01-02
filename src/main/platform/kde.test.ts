@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runInNewContext } from "node:vm";
@@ -30,6 +30,19 @@ describe("the desktop entry", () => {
     expect(await readFile(join(root, "data", "applications", DESKTOP_ENTRY), "utf8")).toBe(desktopEntry("/a/app.AppImage"));
     writeDesktopEntry("/b/app.AppImage", icon, { HOME: root });
     expect(await readFile(join(root, ".local", "share", "applications", DESKTOP_ENTRY), "utf8")).toBe(desktopEntry("/b/app.AppImage"));
+  });
+  test("a new place of the app changes the folder too, or KDE would not notice it", async () => {
+    const folder = join(root, "applications");
+    const write = (path: string): void => { writeDesktopEntry(path, new Uint8Array([1]), { XDG_DATA_HOME: root }); };
+    write("/a/app.AppImage");
+    const before = new Date("2020-01-01T00:00:00Z");
+    await utimes(folder, before, before);
+    write("/a/app.AppImage");
+    expect((await stat(folder)).mtime).toEqual(before);
+    write("/b/app.AppImage");
+    expect((await stat(folder)).mtime.getTime()).toBeGreaterThan(before.getTime());
+    expect(await readdir(folder)).toEqual([DESKTOP_ENTRY]);
+    expect(await readFile(join(folder, DESKTOP_ENTRY), "utf8")).toBe(desktopEntry("/b/app.AppImage"));
   });
 });
 

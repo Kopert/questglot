@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -28,7 +28,10 @@ export function writeDesktopEntry(executable: string, icon: Uint8Array, env: Nod
   mkdirSync(icons, { recursive: true });
   writeFileSync(join(icons, `${APP_ID}.png`), icon);
   mkdirSync(folder, { recursive: true });
-  writeFileSync(file, wanted);
+  // KDE notices a change only by the time of the folder, which stays the same when a file is rewritten in place.
+  const fresh = join(folder, `.${DESKTOP_ENTRY}.new`);
+  writeFileSync(fresh, wanted);
+  renameSync(fresh, file);
 }
 
 /** A script for KDE's window manager that changes only this app's window. */

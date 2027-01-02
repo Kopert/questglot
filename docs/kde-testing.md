@@ -25,6 +25,7 @@ It needs a computer with Plasma 6 on Wayland, PipeWire with WirePlumber, Spectac
 | `key-changed-in-kde` | a key changed in KDE's settings is used and saved |
 | `on-top` | "On top" is remembered, also when KDE does not answer at one start |
 | `on-top-dialogs` | with "On top", KDE's own windows open in front, and other windows are behind the app afterwards. Only the pictures show this. |
+| `moved` | KDE's menu entry starts the app at its new place after the AppImage was moved and started there once |
 | `start-while-quitting` | the app comes back when it is started while it still quits |
 
 ## Writing a scenario
